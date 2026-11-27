@@ -1,0 +1,1357 @@
+/* ============================================================
+   字裏行間 · 小學中文學習站
+   ============================================================ */
+(() => {
+  'use strict';
+
+  const DATA = window.SITE_DATA;
+  if (!DATA) {
+    document.body.innerHTML = '<p style="padding:40px;font-family:sans-serif">網站資料未能載入，請重新整理。</p>';
+    return;
+  }
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const CHARS = DATA.characters;
+  const ARTICLES = DATA.articles;
+  const CHAR_MAP = new Map(CHARS.map(c => [c.char, c]));
+  const ARTICLE_MAP = new Map(ARTICLES.map(a => [a.id, a]));
+  const GRADES = DATA.meta.grades;
+  const STORAGE_KEY = 'zili-progress-v1';
+
+  const ICON_SPEAKER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+  const ICON_STOP = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>';
+
+  /* ---------------------------------------------------------
+     progress
+     --------------------------------------------------------- */
+  function defaultProgress() {
+    return {
+      practiced: {},
+      articles: {},
+      grade: 1,
+      lastChar: null,
+      lastArticle: null,
+    };
+  }
+
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultProgress();
+      const parsed = JSON.parse(raw);
+      return {
+        ...defaultProgress(),
+        ...parsed,
+        practiced: parsed.practiced && typeof parsed.practiced === 'object' ? parsed.practiced : {},
+        articles: parsed.articles && typeof parsed.articles === 'object' ? parsed.articles : {},
+      };
+    } catch (err) {
+      return defaultProgress();
+    }
+  }
+
+  let progress = loadProgress();
+  if (!GRADES.includes(progress.grade)) progress.grade = 1;
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+    } catch (err) {
+      /* localStorage might be unavailable; the site still works. */
+    }
+  }
+
+  function updateProgressUI() {
+    const practicedCount = Object.keys(progress.practiced).length;
+    const completed = Object.values(progress.articles).filter(a => a && a.completed);
+    const avg = completed.length
+      ? Math.round(completed.reduce((sum, a) => sum + (a.bestScore || 0) / (a.total || 3), 0) / completed.length * 100)
+      : null;
+
+    const statChars = $('#stat-chars');
+    const statArticles = $('#stat-articles');
+    const statScore = $('#stat-score');
+    if (statChars) statChars.textContent = String(practicedCount);
+    if (statArticles) statArticles.textContent = String(completed.length);
+    if (statScore) statScore.textContent = avg === null ? '—' : `${avg}%`;
+
+    const header = $('#header-progress-text');
+    if (header) header.textContent = `已練 ${practicedCount} 字`;
+
+    const badge = $('#practiced-badge');
+    if (badge && state.selectedChar) {
+      badge.hidden = !progress.practiced[state.selectedChar.char];
+    }
+  }
+
+  function markPracticed(char) {
+    if (!char || progress.practiced[char]) return;
+    progress.practiced[char] = Date.now();
+    saveProgress();
+    updateProgressUI();
+    showToast(`已記錄「${char}」的練習 ✓`);
+  }
+
+  function recordArticle(article, score, total) {
+    const previous = progress.articles[article.id];
+    progress.articles[article.id] = {
+      completed: true,
+      bestScore: Math.max(previous?.bestScore || 0, score),
+      total,
+      attempts: (previous?.attempts || 0) + 1,
+      lastAt: Date.now(),
+    };
+    saveProgress();
+    updateProgressUI();
+  }
+
+  /* ---------------------------------------------------------
+     speech
+     --------------------------------------------------------- */
+  const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
+  let voices = [];
+  let warnedNoVoice = false;
+
+  function refreshVoices() {
+    if (!synth) return;
+    voices = synth.getVoices() || [];
+  }
+
+  function pickVoice() {
+    if (!voices.length) refreshVoices();
+    return (
+      voices.find(v => /^zh[-_]HK$/i.test(v.lang)) ||
+      voices.find(v => /^yue([-_]|$)/i.test(v.lang)) ||
+      voices.find(v => /zh[-_]HK|yue|cantonese|粵|sinji/i.test(`${v.lang} ${v.name}`)) ||
+      null
+    );
+  }
+
+  if (synth) {
+    refreshVoices();
+    synth.onvoiceschanged = refreshVoices;
+  }
+
+  function speakText(text, options = {}) {
+    if (!synth) {
+      showToast('此瀏覽器未能提供語音，建議使用 Chrome 或 Safari。');
+      return false;
+    }
+    if (!text) return false;
+    refreshVoices();
+    try { synth.cancel(); } catch (err) { /* ignore */ }
+
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'zh-HK';
+    utter.rate = options.rate ?? 0.85;
+    utter.pitch = 1;
+    utter.volume = 1;
+    const voice = pickVoice();
+    if (voice) utter.voice = voice;
+    if (options.onstart) utter.onstart = options.onstart;
+    if (options.onend) utter.onend = options.onend;
+    utter.onerror = event => {
+      if (event.error === 'canceled' || event.error === 'interrupted') return;
+      if (!warnedNoVoice) {
+        warnedNoVoice = true;
+        showToast('語音播放失敗，請檢查系統的粵語語音設定。');
+      }
+    };
+    try {
+      synth.speak(utter);
+      return true;
+    } catch (err) {
+      showToast('語音播放失敗，請再試一次。');
+      return false;
+    }
+  }
+
+  function speakChar(char) {
+    stopReading();
+    return speakText(char, { rate: 0.78 });
+  }
+
+  function speakWord(word) {
+    stopReading();
+    return speakText(word, { rate: 0.82 });
+  }
+
+  function testSpeech() {
+    refreshVoices();
+    if (!synth) {
+      showToast('此瀏覽器未能提供語音，建議使用 Chrome 或 Safari。');
+      return;
+    }
+    const hasYue = Boolean(pickVoice());
+    speakText('你好，我係字裏行間。今日想學邊個字呀？', {
+      rate: 0.82,
+      onend: () => {
+        if (!hasYue) showToast('播放完成。如聲音不像粵語，請在系統安裝「粵語（香港）」語音。');
+      },
+    });
+  }
+
+  /* ---------------------------------------------------------
+     state
+     --------------------------------------------------------- */
+  const state = {
+    view: 'home',
+    grade: progress.grade,
+    homeChar: null,
+    homeArticle: null,
+    selectedChar: null,
+    selectedArticle: null,
+    penColor: '#2c2a26',
+    penSize: 7,
+    guideVisible: true,
+    strokes: [],
+    currentStroke: null,
+    canvasW: 0,
+    canvasH: 0,
+    canvasDpr: 1,
+    quizAnswers: {},
+    quizScore: 0,
+    sentenceTexts: [],
+    sentenceEls: [],
+    reading: null,
+    drawerChar: null,
+    drawerSentence: '',
+    strokeWriter: null,
+    strokeChar: null,
+  };
+
+  const els = {
+    views: $$('.view'),
+    navLinks: $$('.nav-link[data-nav]'),
+    homeGradeTabs: $('#home-grade-tabs'),
+    writeGradeTabs: $('#write-grade-tabs'),
+    readGradeTabs: $('#read-grade-tabs'),
+    charGrid: $('#char-grid'),
+    charCount: $('#char-count'),
+    charPanelHint: $('#char-panel-hint'),
+    charSearch: $('#char-search'),
+    practiceGrade: $('#practice-grade'),
+    practiceChar: $('#practice-char'),
+    practiceJyutping: $('#practice-jyutping'),
+    charMeaning: $('#char-meaning'),
+    charWords: $('#char-words'),
+    charSentence: $('#char-sentence'),
+    practicedBadge: $('#practiced-badge'),
+    traceGuide: $('#trace-guide'),
+    canvas: $('#trace-canvas'),
+    tianGrid: $('#tian-grid'),
+    articleGrade: $('#article-grade'),
+    articleTags: $('#article-tags'),
+    articleLength: $('#article-length'),
+    articleDone: $('#article-done'),
+    articleTitle: $('#article-title'),
+    articleBlurb: $('#article-blurb'),
+    articleBody: $('#article-body'),
+    articleKeyChars: $('#article-key-chars'),
+    quizList: $('#quiz-list'),
+    quizProgress: $('#quiz-progress'),
+    quizResult: $('#quiz-result'),
+    autoArticle: $('#auto-article'),
+    shuffleArticle: $('#shuffle-article'),
+    readAloud: $('#read-aloud'),
+    readAloudHint: $('#read-aloud-hint'),
+    articleShelf: $('#article-shelf'),
+    shelfNote: $('#shelf-note'),
+    homeCharGlyph: $('#home-char-glyph'),
+    homeCharGrade: $('#home-char-grade'),
+    homeCharWord: $('#home-char-word'),
+    homeCharJyutping: $('#home-char-jyutping'),
+    homeCharMeaning: $('#home-char-meaning'),
+    homeArticleGrade: $('#home-article-grade'),
+    homeArticleTitle: $('#home-article-title'),
+    homeArticleBlurb: $('#home-article-blurb'),
+    homeArticleTags: $('#home-article-tags'),
+    homeArticleMeta: $('#home-article-meta'),
+    drawer: $('#char-drawer'),
+    drawerBackdrop: $('#drawer-backdrop'),
+    drawerGrade: $('#drawer-grade'),
+    drawerChar: $('#drawer-char'),
+    drawerJyutping: $('#drawer-jyutping'),
+    drawerMeaning: $('#drawer-meaning'),
+    drawerWords: $('#drawer-words'),
+    drawerSentence: $('#drawer-sentence'),
+    strokeModal: $('#stroke-modal'),
+    strokeTarget: $('#stroke-target'),
+    strokeChar: $('#stroke-char'),
+    strokeJyutping: $('#stroke-jyutping'),
+    strokeNote: $('#stroke-note'),
+    progressModal: $('#progress-modal'),
+    progressSummary: $('#progress-summary'),
+    progressCharList: $('#progress-char-list'),
+    progressArticleList: $('#progress-article-list'),
+    toast: $('#toast'),
+  };
+
+  /* ---------------------------------------------------------
+     helpers
+     --------------------------------------------------------- */
+  function gradeLabel(grade) { return `P${grade}`; }
+  function gradeChars(grade) { return CHARS.filter(c => c.grade === grade); }
+  function firstCharOfGrade(grade) { return gradeChars(grade)[0] || CHARS[0]; }
+  function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[ch]));
+  }
+
+  let toastTimer = null;
+  function showToast(message, duration = 2600) {
+    if (!els.toast) return;
+    els.toast.textContent = message;
+    els.toast.classList.add('is-visible');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => els.toast.classList.remove('is-visible'), duration);
+  }
+
+  function debounce(fn, delay = 150) {
+    let timer = null;
+    return (...args) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => fn(...args), delay);
+    };
+  }
+
+  function splitSentences(text) {
+    const matches = String(text).match(/[^。！？]+[。！？]?/g);
+    return (matches || [text]).map(s => s.trim()).filter(Boolean);
+  }
+
+  function sentenceForChar(char) {
+    const data = CHAR_MAP.get(char);
+    if (!data) return '';
+    const article = ARTICLE_MAP.get(data.articleId);
+    if (!article) return '';
+    for (const paragraph of article.paragraphs) {
+      for (const sentence of splitSentences(paragraph)) {
+        if (sentence.includes(char)) return sentence;
+      }
+    }
+    return article.paragraphs[0] || '';
+  }
+
+  function otherArticle(grade, currentId) {
+    const pool = ARTICLES.filter(a => a.grade === grade);
+    return pool.find(a => a.id !== currentId) || pool[0] || null;
+  }
+
+  function recommendArticle(grade, options = {}) {
+    const { excludeId = null, random = false } = options;
+    let pool = ARTICLES.filter(a => a.grade === grade && a.id !== excludeId);
+    if (!pool.length) pool = ARTICLES.filter(a => a.grade === grade);
+    if (!pool.length) return null;
+    const unread = pool.filter(a => !progress.articles[a.id]?.completed);
+    const candidates = unread.length ? unread : pool;
+    if (random) return candidates[Math.floor(Math.random() * candidates.length)];
+    return candidates[0];
+  }
+
+  function pickHomeChar(grade) {
+    const pool = gradeChars(grade);
+    return pool.find(c => !progress.practiced[c.char]) || pool[0] || CHARS[0];
+  }
+
+  function practiceCountLabel(count) {
+    return `${count} 個`;
+  }
+
+  /* ---------------------------------------------------------
+     view routing
+     --------------------------------------------------------- */
+  function setView(name, options = {}) {
+    if (!['home', 'write', 'read'].includes(name)) name = 'home';
+    if (name !== 'read') stopReading();
+    state.view = name;
+    els.views.forEach(view => view.classList.toggle('is-active', view.id === `view-${name}`));
+    els.navLinks.forEach(link => link.classList.toggle('is-active', link.dataset.nav === name));
+    if (location.hash !== `#${name}`) {
+      history.replaceState(null, '', `#${name}`);
+    }
+    closeDrawer();
+    if (name === 'home') {
+      renderHome();
+      updateProgressUI();
+    }
+    if (name === 'write') {
+      requestAnimationFrame(resizeCanvas);
+    }
+    if (name === 'read') {
+      if (!state.selectedArticle) loadArticle(recommendArticle(state.grade));
+    }
+    if (!options.initial) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  /* ---------------------------------------------------------
+     grade tabs
+     --------------------------------------------------------- */
+  function renderGradeTabs() {
+    const markup = GRADES.map(grade => `
+      <button class="grade-tab${grade === state.grade ? ' is-active' : ''}" type="button"
+              role="tab" aria-selected="${grade === state.grade}" data-grade="${grade}">${gradeLabel(grade)}</button>
+    `).join('');
+    [els.homeGradeTabs, els.writeGradeTabs, els.readGradeTabs].forEach(el => {
+      if (el) el.innerHTML = markup;
+    });
+  }
+
+  function setGrade(grade) {
+    grade = Number(grade);
+    if (!GRADES.includes(grade) || grade === state.grade) return;
+    state.grade = grade;
+    progress.grade = grade;
+    saveProgress();
+
+    state.homeChar = pickHomeChar(grade);
+    state.homeArticle = recommendArticle(grade);
+    state.selectedChar = firstCharOfGrade(grade);
+    state.selectedArticle = recommendArticle(grade);
+
+    renderGradeTabs();
+    renderHome();
+    renderCharGrid();
+    selectChar(state.selectedChar, { skipSave: true });
+    loadArticle(state.selectedArticle, { silent: true });
+    updateProgressUI();
+  }
+
+  /* ---------------------------------------------------------
+     home
+     --------------------------------------------------------- */
+  function renderHome() {
+    if (!state.homeChar || state.homeChar.grade !== state.grade) {
+      state.homeChar = pickHomeChar(state.grade);
+    }
+    if (!state.homeArticle || state.homeArticle.grade !== state.grade) {
+      state.homeArticle = recommendArticle(state.grade);
+    }
+    const char = state.homeChar;
+    const article = state.homeArticle;
+    if (!char || !article) return;
+
+    els.homeCharGlyph.textContent = char.char;
+    els.homeCharGrade.textContent = gradeLabel(char.grade);
+    els.homeCharWord.textContent = char.words[0] || char.char;
+    els.homeCharJyutping.textContent = char.jyutping;
+    els.homeCharMeaning.textContent = char.meaning;
+
+    els.homeArticleGrade.textContent = gradeLabel(article.grade);
+    els.homeArticleTitle.textContent = article.title;
+    els.homeArticleBlurb.textContent = article.blurb;
+    els.homeArticleTags.innerHTML = article.tags.map(tag => `<span class="tag">${escapeHTML(tag)}</span>`).join('');
+    const done = progress.articles[article.id];
+    els.homeArticleMeta.textContent = `約 ${article.minutes} 分鐘 · 3 條問題 · ${article.charCount} 字${done?.completed ? ' · 已完成' : ''}`;
+  }
+
+  /* ---------------------------------------------------------
+     character library & practice
+     --------------------------------------------------------- */
+  function renderCharGrid() {
+    const query = (els.charSearch?.value || '').trim().toLowerCase();
+    let list;
+    if (query) {
+      list = CHARS.filter(c =>
+        c.char.includes(query) ||
+        c.words.some(w => w.includes(query)) ||
+        c.jyutping.toLowerCase().includes(query) ||
+        c.meaning.includes(query)
+      );
+    } else {
+      list = gradeChars(state.grade);
+    }
+
+    els.charCount.textContent = practiceCountLabel(list.length);
+    els.charPanelHint.textContent = query
+      ? `搜尋結果 · 共 ${list.length} 個生字`
+      : `${gradeLabel(state.grade)} · 每個年級 10 個生字`;
+
+    if (!list.length) {
+      els.charGrid.innerHTML = '<p class="progress-empty" style="grid-column:1/-1;padding:18px 2px">找不到相關生字，試試其他字詞。</p>';
+      return;
+    }
+
+    if (!state.selectedChar || !list.some(c => c.char === state.selectedChar.char)) {
+      state.selectedChar = list[0];
+      updatePracticePanel(state.selectedChar);
+      resetDrawing();
+    }
+
+    els.charGrid.innerHTML = list.map(c => `
+      <button class="char-card${c.char === state.selectedChar.char ? ' is-active' : ''}" type="button"
+              data-char="${c.char}" aria-label="${c.char}，${c.jyutping}">
+        <span class="cc-char">${c.char}</span>
+        <span class="cc-jp">${c.jyutping}</span>
+        ${query ? `<span class="cc-grade">${gradeLabel(c.grade)}</span>` : ''}
+      </button>
+    `).join('');
+    updateCharGridActive();
+    requestAnimationFrame(resizeCanvas);
+  }
+
+  function updateCharGridActive() {
+    $$('.char-card').forEach(card => {
+      card.classList.toggle('is-active', Boolean(state.selectedChar) && card.dataset.char === state.selectedChar.char);
+    });
+  }
+
+  function selectChar(input, options = {}) {
+    const char = typeof input === 'string' ? CHAR_MAP.get(input) : input;
+    if (!char) return;
+    state.selectedChar = char;
+    if (!options.skipSave) {
+      progress.lastChar = char.char;
+      saveProgress();
+    }
+    state.guideVisible = true;
+    updatePracticePanel(char);
+    resetDrawing();
+    updateCharGridActive();
+    requestAnimationFrame(resizeCanvas);
+    if (options.scroll && window.innerWidth < 900) {
+      $('.practice-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function updatePracticePanel(char) {
+    if (!char) return;
+    els.practiceGrade.textContent = gradeLabel(char.grade);
+    els.practiceChar.textContent = char.char;
+    const alt = char.alt && char.alt[0]
+      ? `<span class="alt-reading">另讀 ${char.alt[0].reading}（${char.alt[0].label}）</span>`
+      : '';
+    els.practiceJyutping.innerHTML = `${char.jyutping}${alt}`;
+    els.charMeaning.textContent = char.meaning;
+    els.charWords.innerHTML = char.words.map(word =>
+      `<button class="word-chip" type="button" data-word="${escapeHTML(word)}" title="聽詞語">${escapeHTML(word)}</button>`
+    ).join('');
+    const sentence = sentenceForChar(char.char);
+    els.charSentence.textContent = sentence ? `「${sentence}」` : '—';
+    els.traceGuide.textContent = char.char;
+    els.canvas.setAttribute('aria-label', `在田字格上描寫「${char.char}」`);
+    els.practicedBadge.hidden = !progress.practiced[char.char];
+    const toggle = $('#toggle-guide');
+    if (toggle) {
+      toggle.textContent = '隱藏範字';
+      toggle.setAttribute('aria-pressed', 'true');
+    }
+    if (els.traceGuide) els.traceGuide.classList.remove('is-hidden');
+  }
+
+  /* ---------------------------------------------------------
+     tracing canvas
+     --------------------------------------------------------- */
+  const canvas = els.canvas;
+  const ctx = canvas ? canvas.getContext('2d') : null;
+
+  function resizeCanvas() {
+    if (!canvas || !ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    state.canvasW = rect.width;
+    state.canvasH = rect.height;
+    state.canvasDpr = dpr;
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    if (els.traceGuide) {
+      els.traceGuide.style.fontSize = `${Math.round(rect.width * 0.76)}px`;
+    }
+    drawStrokes();
+  }
+
+  function drawStrokes() {
+    if (!canvas || !ctx || !state.canvasW) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(state.canvasDpr, 0, 0, state.canvasDpr, 0, 0);
+    const w = state.canvasW;
+    const h = state.canvasH;
+    state.strokes.forEach(stroke => {
+      if (!stroke.points || !stroke.points.length) return;
+      ctx.beginPath();
+      ctx.lineWidth = stroke.size;
+      ctx.strokeStyle = stroke.color;
+      ctx.fillStyle = stroke.color;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (stroke.points.length === 1) {
+        const p = stroke.points[0];
+        ctx.arc(p.x * w, p.y * h, stroke.size / 2, 0, Math.PI * 2);
+        ctx.fill();
+        return;
+      }
+      stroke.points.forEach((point, index) => {
+        const x = point.x * w;
+        const y = point.y * h;
+        if (index === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    });
+  }
+
+  function resetDrawing() {
+    state.strokes = [];
+    state.currentStroke = null;
+    drawStrokes();
+  }
+
+  function pointerPosition(event) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)),
+      y: Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height)),
+    };
+  }
+
+  function strokePixelLength(stroke) {
+    if (!stroke || stroke.points.length < 2) return 0;
+    let total = 0;
+    for (let i = 1; i < stroke.points.length; i += 1) {
+      const dx = (stroke.points[i].x - stroke.points[i - 1].x) * state.canvasW;
+      const dy = (stroke.points[i].y - stroke.points[i - 1].y) * state.canvasH;
+      total += Math.sqrt(dx * dx + dy * dy);
+    }
+    return total;
+  }
+
+  function finishStroke() {
+    if (!state.currentStroke) return;
+    const stroke = state.currentStroke;
+    state.currentStroke = null;
+    drawStrokes();
+    if (strokePixelLength(stroke) > 5 && state.selectedChar) {
+      markPracticed(state.selectedChar.char);
+    }
+  }
+
+  if (canvas) {
+    canvas.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      event.preventDefault();
+      if (canvas.setPointerCapture) {
+        try { canvas.setPointerCapture(event.pointerId); } catch (err) { /* ignore */ }
+      }
+      const point = pointerPosition(event);
+      state.currentStroke = {
+        color: state.penColor,
+        size: state.penSize,
+        points: [point],
+      };
+      state.strokes.push(state.currentStroke);
+      drawStrokes();
+    });
+
+    canvas.addEventListener('pointermove', event => {
+      if (!state.currentStroke) return;
+      event.preventDefault();
+      const point = pointerPosition(event);
+      const points = state.currentStroke.points;
+      const last = points[points.length - 1];
+      const dx = (point.x - last.x) * state.canvasW;
+      const dy = (point.y - last.y) * state.canvasH;
+      if (Math.sqrt(dx * dx + dy * dy) < 1.2) return;
+      points.push(point);
+      drawStrokes();
+    });
+
+    const end = event => {
+      if (!state.currentStroke) return;
+      event.preventDefault();
+      finishStroke();
+    };
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
+    canvas.addEventListener('pointerleave', event => {
+      if (state.currentStroke && event.buttons === 0) finishStroke();
+    });
+  }
+
+  /* ---------------------------------------------------------
+     article reading
+     --------------------------------------------------------- */
+  function renderArticleBody(article) {
+    const targets = new Set(article.targetChars);
+    els.articleBody.innerHTML = '';
+    state.sentenceTexts = [];
+    state.sentenceEls = [];
+
+    article.paragraphs.forEach(paragraph => {
+      const p = document.createElement('p');
+      splitSentences(paragraph).forEach(sentence => {
+        const span = document.createElement('span');
+        span.className = 'sentence';
+        const html = Array.from(sentence).map(ch => (
+          targets.has(ch)
+            ? `<button class="key-char" type="button" data-char="${ch}" aria-label="生字 ${ch}，點擊聽粵音">${ch}</button>`
+            : escapeHTML(ch)
+        )).join('');
+        span.innerHTML = html;
+        p.appendChild(span);
+        state.sentenceTexts.push(sentence);
+        state.sentenceEls.push(span);
+      });
+      els.articleBody.appendChild(p);
+    });
+  }
+
+  function renderQuiz(article) {
+    state.quizAnswers = {};
+    state.quizScore = 0;
+    els.quizResult.hidden = true;
+    els.quizResult.innerHTML = '';
+    els.quizProgress.textContent = `0 / ${article.questions.length}`;
+    els.quizList.innerHTML = article.questions.map((question, qIndex) => `
+      <div class="question" data-question="${qIndex}">
+        <div class="question-title"><span class="question-no">${qIndex + 1}</span><span>${escapeHTML(question.q)}</span></div>
+        <div class="options">
+          ${question.options.map((option, oIndex) => `
+            <button class="option" type="button" data-q="${qIndex}" data-opt="${oIndex}">
+              <span class="opt-mark">${'ABC'[oIndex]}</span><span>${escapeHTML(option)}</span>
+            </button>
+          `).join('')}
+        </div>
+        <p class="explanation" hidden>${escapeHTML(question.explain)}</p>
+      </div>
+    `).join('');
+  }
+
+  function renderKeyChars(article) {
+    els.articleKeyChars.innerHTML = article.targetChars.map(ch => {
+      const data = CHAR_MAP.get(ch);
+      return `<button class="key-char-chip" type="button" data-char="${ch}" aria-label="生字 ${ch}，${data ? data.jyutping : ''}，點擊看解釋">
+        <span class="kc-top"><b>${ch}</b><small>${data ? data.jyutping : ''}</small></span>
+        <em>${data ? escapeHTML(data.meaning) : ''}</em>
+      </button>`;
+    }).join('');
+  }
+
+  function renderShelf(article) {
+    const list = ARTICLES.filter(a => a.grade === article.grade);
+    els.shelfNote.textContent = `${gradeLabel(article.grade)} · ${list.length} 篇`;
+    els.articleShelf.innerHTML = list.map(item => {
+      const done = progress.articles[item.id];
+      const isCurrent = item.id === article.id;
+      return `<button class="shelf-card${isCurrent ? ' is-current' : ''}" type="button" data-article="${item.id}">
+        <div class="shelf-card-top">
+          <span class="grade-chip">${gradeLabel(item.grade)}</span>
+          ${done?.completed
+            ? `<span class="shelf-state">${done.bestScore}/${done.total}</span>`
+            : '<span class="shelf-state unread">未讀</span>'}
+        </div>
+        <h4>${escapeHTML(item.title)}</h4>
+        <p>${escapeHTML(item.blurb)}</p>
+      </button>`;
+    }).join('');
+  }
+
+  function loadArticle(article, options = {}) {
+    if (!article) return;
+    state.selectedArticle = article;
+    progress.lastArticle = article.id;
+    saveProgress();
+    stopReading();
+
+    els.articleGrade.textContent = gradeLabel(article.grade);
+    els.articleTags.innerHTML = article.tags.map(tag => `<span class="tag">${escapeHTML(tag)}</span>`).join('');
+    els.articleLength.textContent = `約 ${article.minutes} 分鐘 · ${article.charCount} 字`;
+    const done = progress.articles[article.id];
+    els.articleDone.hidden = !done?.completed;
+    if (done?.completed) {
+      els.articleDone.textContent = `已完成 · 最佳 ${done.bestScore}/${done.total}`;
+    }
+    els.articleTitle.textContent = article.title;
+    els.articleBlurb.textContent = article.blurb;
+
+    renderArticleBody(article);
+    renderKeyChars(article);
+    renderQuiz(article);
+    renderShelf(article);
+
+    if (options.scroll && !options.silent) {
+      $('.article-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function answerQuestion(qIndex, oIndex) {
+    const article = state.selectedArticle;
+    if (!article || state.quizAnswers[qIndex] !== undefined) return;
+    const question = article.questions[qIndex];
+    if (!question) return;
+    state.quizAnswers[qIndex] = oIndex;
+
+    const card = $(`.question[data-question="${qIndex}"]`);
+    if (card) {
+      $$('.option', card).forEach((button, index) => {
+        button.disabled = true;
+        if (index === question.answer) button.classList.add('is-correct');
+        if (index === oIndex && oIndex !== question.answer) button.classList.add('is-wrong');
+      });
+      const explanation = $('.explanation', card);
+      if (explanation) explanation.hidden = false;
+    }
+
+    const answered = Object.keys(state.quizAnswers).length;
+    els.quizProgress.textContent = `${answered} / ${article.questions.length}`;
+
+    if (answered === article.questions.length) {
+      finishQuiz(article);
+    }
+  }
+
+  function finishQuiz(article) {
+    const total = article.questions.length;
+    const score = article.questions.reduce((sum, question, index) => (
+      sum + (state.quizAnswers[index] === question.answer ? 1 : 0)
+    ), 0);
+    state.quizScore = score;
+    recordArticle(article, score, total);
+
+    const stars = '★'.repeat(score) + '☆'.repeat(total - score);
+    const messages = [
+      { title: '不要緊，萬事起頭難。', note: '先聽一次全文，再慢慢讀一遍，然後再試。' },
+      { title: '已經明白一部分了。', note: '再讀一次文章，留意答錯的地方。' },
+      { title: '讀得不錯！', note: '只差一點點，再讀一次就可以全對。' },
+      { title: '讀得非常仔細！', note: '全部答對，繼續保持這份細心。' },
+    ];
+    const message = messages[score] || messages[0];
+    els.quizResult.hidden = false;
+    els.quizResult.innerHTML = `
+      <div class="result-stars" aria-label="答對 ${score} 題，共 ${total} 題">${stars}</div>
+      <strong>${message.title}</strong>
+      <small>答對 ${score} / ${total} 題。${message.note}</small>
+    `;
+    const done = progress.articles[article.id];
+    els.articleDone.hidden = false;
+    els.articleDone.textContent = `已完成 · 最佳 ${done.bestScore}/${done.total}`;
+    renderShelf(article);
+    updateProgressUI();
+  }
+
+  /* ---------------------------------------------------------
+     read-aloud
+     --------------------------------------------------------- */
+  function setReadAloud(active) {
+    if (!els.readAloud) return;
+    els.readAloud.innerHTML = active
+      ? `${ICON_STOP} 停止朗讀`
+      : `${ICON_SPEAKER} 聽全文`;
+    els.readAloud.classList.toggle('is-reading', active);
+    els.readAloudHint.textContent = active
+      ? '朗讀中…點一下可停止。'
+      : '點文章中的生字，也可以聽粵音。';
+  }
+
+  function startReading() {
+    if (!synth) {
+      showToast('此瀏覽器未能提供語音，建議使用 Chrome 或 Safari。');
+      return;
+    }
+    if (!state.sentenceTexts.length) return;
+    stopReading();
+    try { synth.cancel(); } catch (err) { /* ignore */ }
+    state.reading = { index: 0, active: true };
+    setReadAloud(true);
+    speakSentence(0);
+  }
+
+  function speakSentence(index) {
+    if (!state.reading?.active) return;
+    const texts = state.sentenceTexts;
+    if (index >= texts.length) {
+      stopReading(true);
+      return;
+    }
+    $$('.sentence.is-speaking').forEach(el => el.classList.remove('is-speaking'));
+    state.sentenceEls[index]?.classList.add('is-speaking');
+    const utter = new SpeechSynthesisUtterance(texts[index]);
+    utter.lang = 'zh-HK';
+    utter.rate = 0.88;
+    utter.pitch = 1;
+    utter.volume = 1;
+    const voice = pickVoice();
+    if (voice) utter.voice = voice;
+    utter.onend = () => {
+      if (state.reading?.active) speakSentence(index + 1);
+    };
+    utter.onerror = event => {
+      if (event.error === 'canceled' || event.error === 'interrupted') return;
+      showToast('朗讀中斷，請再試一次。');
+      stopReading();
+    };
+    state.reading.utterance = utter;
+    try { synth.speak(utter); } catch (err) { stopReading(); }
+  }
+
+  function stopReading(completed = false) {
+    if (state.reading) state.reading.active = false;
+    if (synth) {
+      try { synth.cancel(); } catch (err) { /* ignore */ }
+    }
+    $$('.sentence.is-speaking').forEach(el => el.classList.remove('is-speaking'));
+    state.reading = null;
+    setReadAloud(false);
+    if (completed) showToast('朗讀完成，試試回答問題。');
+  }
+
+  /* ---------------------------------------------------------
+     drawer
+     --------------------------------------------------------- */
+  function openDrawer(char, options = {}) {
+    const data = CHAR_MAP.get(char);
+    if (!data) return;
+    state.drawerChar = data;
+    state.drawerSentence = options.sentence || sentenceForChar(char);
+
+    els.drawerGrade.textContent = gradeLabel(data.grade);
+    els.drawerChar.textContent = data.char;
+    const alt = data.alt && data.alt[0]
+      ? `<span class="alt-reading">另讀 ${data.alt[0].reading}（${data.alt[0].label}）</span>`
+      : '';
+    els.drawerJyutping.innerHTML = `${data.jyutping}${alt}`;
+    els.drawerMeaning.textContent = data.meaning;
+    els.drawerWords.innerHTML = data.words.map(word =>
+      `<button class="word-chip" type="button" data-word="${escapeHTML(word)}" title="聽詞語">${escapeHTML(word)}</button>`
+    ).join('');
+    els.drawerSentence.textContent = state.drawerSentence ? `「${state.drawerSentence}」` : '—';
+
+    els.drawer.classList.add('is-open');
+    els.drawer.setAttribute('aria-hidden', 'false');
+    els.drawerBackdrop.hidden = false;
+    syncBodyScroll();
+    if (options.speak !== false) speakChar(data.char);
+    setTimeout(() => $('#drawer-close')?.focus({ preventScroll: true }), 80);
+  }
+
+  function closeDrawer() {
+    if (!els.drawer) return;
+    els.drawer.classList.remove('is-open');
+    els.drawer.setAttribute('aria-hidden', 'true');
+    if (els.drawerBackdrop) els.drawerBackdrop.hidden = true;
+    state.drawerChar = null;
+    syncBodyScroll();
+  }
+
+  /* ---------------------------------------------------------
+     modals
+     --------------------------------------------------------- */
+  function anyModalOpen() {
+    return $$('.modal').some(modal => !modal.hidden);
+  }
+
+  function syncBodyScroll() {
+    const drawerOpen = els.drawer?.classList.contains('is-open');
+    document.body.classList.toggle('no-scroll', Boolean(drawerOpen) || anyModalOpen());
+  }
+
+  function openModal(modal) {
+    if (!modal) return;
+    modal.hidden = false;
+    syncBodyScroll();
+    setTimeout(() => $('.modal-close', modal)?.focus({ preventScroll: true }), 80);
+  }
+
+  function closeModal(modal) {
+    if (!modal) return;
+    modal.hidden = true;
+    syncBodyScroll();
+    if (modal.id === 'stroke-modal') cleanupStrokeWriter();
+  }
+
+  function cleanupStrokeWriter() {
+    state.strokeWriter = null;
+    state.strokeChar = null;
+    if (els.strokeTarget) els.strokeTarget.innerHTML = '';
+  }
+
+  function openStrokeModal() {
+    const char = state.selectedChar;
+    if (!char) return;
+    if (!window.HanziWriter) {
+      showToast('筆順資料未能載入，請重新整理再試。');
+      return;
+    }
+    closeDrawer();
+    state.strokeChar = char.char;
+    els.strokeChar.textContent = char.char;
+    els.strokeJyutping.textContent = char.jyutping;
+    els.strokeNote.textContent = '正在載入筆順…';
+    els.strokeTarget.innerHTML = '';
+    openModal(els.strokeModal);
+
+    try {
+      const targetWidth = Math.max(180, Math.min(300, Math.round(els.strokeTarget.getBoundingClientRect().width || 300)));
+      state.strokeWriter = window.HanziWriter.create(els.strokeTarget, char.char, {
+        width: targetWidth,
+        height: targetWidth,
+        padding: 22,
+        showOutline: true,
+        outlineColor: '#e7d8c7',
+        strokeColor: '#b23a34',
+        radicalColor: '#b23a34',
+        strokeAnimationSpeed: 0.9,
+        delayBetweenStrokes: 220,
+        charDataLoader: (character, onComplete, onError) => {
+          fetch(`assets/strokes/${encodeURIComponent(character)}.json`)
+            .then(response => {
+              if (!response.ok) throw new Error('no stroke data');
+              return response.json();
+            })
+            .then(onComplete)
+            .catch(onError);
+        },
+      });
+      els.strokeNote.textContent = '跟住動畫，一筆一筆寫。';
+      setTimeout(() => {
+        if (state.strokeWriter) state.strokeWriter.animateCharacter();
+      }, 350);
+    } catch (err) {
+      els.strokeNote.textContent = '這個字暫時沒有筆順資料。';
+    }
+  }
+
+  function replayStrokes() {
+    if (!state.strokeWriter) return;
+    state.strokeWriter.animateCharacter();
+  }
+
+  function renderProgressModal() {
+    const practiced = CHARS.filter(c => progress.practiced[c.char])
+      .sort((a, b) => a.grade - b.grade || a.char.localeCompare(b.char, 'zh-Hant'));
+    const completed = ARTICLES.filter(a => progress.articles[a.id]?.completed)
+      .sort((a, b) => a.grade - b.grade);
+    const avg = completed.length
+      ? Math.round(completed.reduce((sum, a) => sum + progress.articles[a.id].bestScore / progress.articles[a.id].total, 0) / completed.length * 100)
+      : null;
+
+    els.progressSummary.innerHTML = `
+      <span class="progress-chip"><strong>${practiced.length}</strong> 已練生字</span>
+      <span class="progress-chip"><strong>${completed.length}</strong> 完成文章</span>
+      <span class="progress-chip"><strong>${avg === null ? '—' : `${avg}%`}</strong> 閱讀平均分</span>
+    `;
+
+    els.progressCharList.innerHTML = practiced.length
+      ? practiced.map(c => `<button class="progress-char" type="button" data-progress-char="${c.char}" title="再練${c.char}">
+          <b>${c.char}</b><small>${c.jyutping}</small>
+        </button>`).join('')
+      : '<p class="progress-empty">還未開始練習。去「生字描紅」寫第一個字吧。</p>';
+
+    els.progressArticleList.innerHTML = completed.length
+      ? completed.map(a => {
+          const record = progress.articles[a.id];
+          return `<button class="progress-article" type="button" data-progress-article="${a.id}">
+            <span>${escapeHTML(a.title)}</span>
+            <small>${gradeLabel(a.grade)} · ${record.bestScore}/${record.total}</small>
+          </button>`;
+        }).join('')
+      : '<p class="progress-empty">還未完成文章。去「閱讀理解」讀一篇吧。</p>';
+  }
+
+  function openProgressModal() {
+    closeDrawer();
+    renderProgressModal();
+    openModal(els.progressModal);
+  }
+
+  function resetProgress() {
+    if (!window.confirm('確定要清除所有學習記錄嗎？此動作不能復原。')) return;
+    progress = defaultProgress();
+    progress.grade = state.grade;
+    saveProgress();
+    updateProgressUI();
+    renderProgressModal();
+    renderHome();
+    if (state.selectedArticle) loadArticle(state.selectedArticle, { silent: true });
+    closeModal(els.progressModal);
+    showToast('學習記錄已清除。');
+  }
+
+  /* ---------------------------------------------------------
+     article navigation
+     --------------------------------------------------------- */
+  function pickAnotherArticle() {
+    const current = state.selectedArticle;
+    const next = current
+      ? recommendArticle(state.grade, { excludeId: current.id, random: true })
+      : recommendArticle(state.grade, { random: true });
+    if (!next) return;
+    loadArticle(next);
+    showToast(`已按 ${gradeLabel(state.grade)} 程度配對：〈${next.title}〉`);
+  }
+
+  /* ---------------------------------------------------------
+     init render
+     --------------------------------------------------------- */
+  function init() {
+    renderGradeTabs();
+
+    state.homeChar = pickHomeChar(state.grade);
+    state.homeArticle = recommendArticle(state.grade);
+
+    let initialChar = CHAR_MAP.get(progress.lastChar);
+    if (!initialChar || initialChar.grade !== state.grade) initialChar = firstCharOfGrade(state.grade);
+    state.selectedChar = initialChar;
+    if (progress.lastChar !== initialChar.char) {
+      progress.lastChar = initialChar.char;
+      saveProgress();
+    }
+
+    let initialArticle = ARTICLE_MAP.get(progress.lastArticle);
+    if (!initialArticle || initialArticle.grade !== state.grade) initialArticle = recommendArticle(state.grade);
+    state.selectedArticle = initialArticle;
+
+    renderHome();
+    renderCharGrid();
+    updatePracticePanel(state.selectedChar);
+    resetDrawing();
+    loadArticle(state.selectedArticle, { silent: true });
+    updateProgressUI();
+
+    const hash = location.hash.replace('#', '');
+    setView(['home', 'write', 'read'].includes(hash) ? hash : 'home', { initial: true });
+
+    requestAnimationFrame(() => {
+      resizeCanvas();
+    });
+  }
+
+  /* ---------------------------------------------------------
+     events
+     --------------------------------------------------------- */
+  document.addEventListener('click', event => {
+    const nav = event.target.closest('[data-nav]');
+    if (nav) {
+      event.preventDefault();
+      setView(nav.dataset.nav);
+      return;
+    }
+
+    const go = event.target.closest('[data-go]');
+    if (go) {
+      event.preventDefault();
+      setView(go.dataset.go);
+      return;
+    }
+
+    const open = event.target.closest('[data-open]');
+    if (open) {
+      event.preventDefault();
+      if (open.dataset.open === 'progress') openProgressModal();
+      return;
+    }
+
+    const grade = event.target.closest('.grade-tab');
+    if (grade) {
+      setGrade(Number(grade.dataset.grade));
+      return;
+    }
+
+    const charCard = event.target.closest('.char-card');
+    if (charCard) {
+      selectChar(charCard.dataset.char, { scroll: true });
+      speakChar(charCard.dataset.char);
+      return;
+    }
+
+    const keyChar = event.target.closest('.key-char');
+    if (keyChar) {
+      const sentence = keyChar.closest('.sentence')?.textContent?.trim() || '';
+      openDrawer(keyChar.dataset.char, { sentence });
+      return;
+    }
+
+    const keyChip = event.target.closest('.key-char-chip');
+    if (keyChip) {
+      openDrawer(keyChip.dataset.char);
+      return;
+    }
+
+    const word = event.target.closest('[data-word]');
+    if (word) {
+      speakWord(word.dataset.word);
+      return;
+    }
+
+    const shelf = event.target.closest('.shelf-card');
+    if (shelf) {
+      const article = ARTICLE_MAP.get(shelf.dataset.article);
+      if (article) {
+        loadArticle(article, { scroll: true });
+        showToast(`已載入〈${article.title}〉`);
+      }
+      return;
+    }
+
+    const option = event.target.closest('.option');
+    if (option) {
+      answerQuestion(Number(option.dataset.q), Number(option.dataset.opt));
+      return;
+    }
+
+    const progressChar = event.target.closest('[data-progress-char]');
+    if (progressChar) {
+      const char = CHAR_MAP.get(progressChar.dataset.progressChar);
+      if (char) {
+        closeModal(els.progressModal);
+        if (char.grade !== state.grade) setGrade(char.grade);
+        selectChar(char);
+        setView('write');
+      }
+      return;
+    }
+
+    const progressArticle = event.target.closest('[data-progress-article]');
+    if (progressArticle) {
+      const article = ARTICLE_MAP.get(progressArticle.dataset.progressArticle);
+      if (article) {
+        closeModal(els.progressModal);
+        if (article.grade !== state.grade) setGrade(article.grade);
+        loadArticle(article);
+        setView('read');
+      }
+      return;
+    }
+
+    const close = event.target.closest('[data-close-modal]');
+    if (close) {
+      closeModal($(`#${close.dataset.closeModal}-modal`));
+      return;
+    }
+  });
+
+  els.charSearch?.addEventListener('input', debounce(() => renderCharGrid(), 140));
+
+  $('#home-char-write')?.addEventListener('click', () => {
+    if (state.homeChar) selectChar(state.homeChar);
+    setView('write');
+  });
+  $('#home-char-speak')?.addEventListener('click', () => {
+    if (state.homeChar) speakChar(state.homeChar.char);
+  });
+  $('#home-article-read')?.addEventListener('click', () => {
+    if (state.homeArticle) loadArticle(state.homeArticle);
+    setView('read');
+  });
+  $('#home-article-shuffle')?.addEventListener('click', () => {
+    const next = otherArticle(state.grade, state.homeArticle?.id);
+    if (next) {
+      state.homeArticle = next;
+      renderHome();
+      showToast(`換咗一篇：〈${next.title}〉`);
+    }
+  });
+
+  $('#speak-char')?.addEventListener('click', () => {
+    if (state.selectedChar) speakChar(state.selectedChar.char);
+  });
+  $('#next-char')?.addEventListener('click', () => {
+    const list = gradeChars(state.grade);
+    const index = list.findIndex(c => c.char === state.selectedChar?.char);
+    const next = list[(index + 1) % list.length];
+    if (next) selectChar(next, { scroll: true });
+  });
+  $('#open-strokes')?.addEventListener('click', openStrokeModal);
+  $('#play-strokes')?.addEventListener('click', replayStrokes);
+
+  $('#undo-stroke')?.addEventListener('click', () => {
+    state.strokes.pop();
+    state.currentStroke = null;
+    drawStrokes();
+  });
+  $('#clear-strokes')?.addEventListener('click', () => {
+    resetDrawing();
+    showToast('已清除，可以再試。');
+  });
+  $('#toggle-guide')?.addEventListener('click', () => {
+    state.guideVisible = !state.guideVisible;
+    els.traceGuide.classList.toggle('is-hidden', !state.guideVisible);
+    const button = $('#toggle-guide');
+    button.textContent = state.guideVisible ? '隱藏範字' : '顯示範字';
+    button.setAttribute('aria-pressed', String(state.guideVisible));
+  });
+
+  document.addEventListener('click', event => {
+    const color = event.target.closest('.color-dot');
+    if (color) {
+      state.penColor = color.dataset.color;
+      $$('.color-dot').forEach(dot => dot.classList.toggle('is-active', dot === color));
+    }
+    const size = event.target.closest('.size-dot');
+    if (size) {
+      state.penSize = Number(size.dataset.size);
+      $$('.size-dot').forEach(dot => dot.classList.toggle('is-active', dot === size));
+    }
+  });
+
+  $('#auto-article')?.addEventListener('click', pickAnotherArticle);
+  $('#shuffle-article')?.addEventListener('click', pickAnotherArticle);
+  $('#next-article')?.addEventListener('click', pickAnotherArticle);
+  $('#retry-quiz')?.addEventListener('click', () => {
+    if (state.selectedArticle) {
+      renderQuiz(state.selectedArticle);
+      showToast('已重置題目，再試一次。');
+    }
+  });
+  $('#read-aloud')?.addEventListener('click', () => {
+    if (state.reading?.active) stopReading();
+    else startReading();
+  });
+
+  $('#drawer-close')?.addEventListener('click', closeDrawer);
+  els.drawerBackdrop?.addEventListener('click', closeDrawer);
+  $('#drawer-speak')?.addEventListener('click', () => {
+    if (state.drawerChar) speakChar(state.drawerChar.char);
+  });
+  $('#drawer-practice')?.addEventListener('click', () => {
+    const char = state.drawerChar;
+    if (!char) return;
+    closeDrawer();
+    if (char.grade !== state.grade) setGrade(char.grade);
+    selectChar(char);
+    setView('write');
+  });
+
+  $('#reset-progress')?.addEventListener('click', resetProgress);
+  $('#sound-toggle')?.addEventListener('click', testSpeech);
+
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const openModals = $$('.modal').filter(modal => !modal.hidden);
+    if (openModals.length) {
+      closeModal(openModals[openModals.length - 1]);
+      return;
+    }
+    if (els.drawer?.classList.contains('is-open')) closeDrawer();
+  });
+
+  window.addEventListener('hashchange', () => {
+    const hash = location.hash.replace('#', '');
+    if (['home', 'write', 'read'].includes(hash) && hash !== state.view) setView(hash);
+  });
+
+  window.addEventListener('resize', debounce(resizeCanvas, 120));
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      stopReading();
+      if (synth) {
+        try { synth.cancel(); } catch (err) { /* ignore */ }
+      }
+    }
+  });
+
+  /* expose for light debugging / automated checks */
+  window.__ZILI__ = {
+    state, progress, chars: CHARS, articles: ARTICLES,
+    setView, setGrade, selectChar, loadArticle, speakChar, speakWord,
+    recommendArticle, pickHomeChar,
+  };
+
+  init();
+})();

@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="zh-Hant-HK">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf7ef">
+  <meta name="description" content="字裏行間：小學中文學習站，提供生字描紅、粵語讀音、字義解釋，以及按年級自動配對的閱讀理解文章。">
+  <title>字裏行間 · 小學中文學習站</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23b23a34'/%3E%3Ctext x='32' y='45' font-size='40' text-anchor='middle' fill='white' font-family='serif'%3E%E5%AD%97%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">跳至主要內容</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#home" data-nav="home" aria-label="字裏行間，返回首頁">
+        <span class="brand-seal" aria-hidden="true">字</span>
+        <span class="brand-text"><strong>字裏行間</strong><small>小學中文學習站</small></span>
+      </a>
+
+      <nav class="nav" aria-label="主要導覽">
+        <a class="nav-link is-active" href="#home" data-nav="home">首頁</a>
+        <a class="nav-link" href="#write" data-nav="write">生字描紅</a>
+        <a class="nav-link" href="#read" data-nav="read">閱讀理解</a>
+        <button class="nav-link nav-button" type="button" data-open="progress">學習記錄</button>
+      </nav>
+
+      <div class="topbar-right">
+        <div class="progress-pill" id="header-progress" title="已練習的生字">
+          <span class="progress-dot"></span><span id="header-progress-text">已練 0 字</span>
+        </div>
+        <button class="icon-btn sound-btn" id="sound-toggle" type="button" aria-label="測試粵語語音" title="測試粵語語音">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ================= HOME ================= -->
+    <section id="view-home" class="view is-active" aria-labelledby="home-title">
+      <div class="wrap">
+        <div class="hero">
+          <div class="hero-copy">
+            <span class="eyebrow">小學中文 · 粵語學習</span>
+            <h1 id="home-title">一筆一畫，<br><span>讀懂中文。</span></h1>
+            <p class="hero-lead">由生字描紅、粵語讀音，到按年級配對的閱讀理解，陪小朋友慢慢打好中文基礎。</p>
+            <div class="hero-actions">
+              <button class="btn btn-primary" type="button" data-go="write">
+                開始寫字
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+              </button>
+              <button class="btn btn-ghost" type="button" data-go="read">
+                今日閱讀
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M4 9h16"/></svg>
+              </button>
+            </div>
+            <div class="hero-meta">
+              <span><strong>60</strong> 個精選生字</span>
+              <span><strong>12</strong> 篇分級文章</span>
+              <span><strong>P1–P6</strong> 逐年級</span>
+            </div>
+          </div>
+
+          <div class="hero-visual" aria-hidden="true">
+            <div class="hero-grid-card">
+              <div class="hero-grid">
+                <span class="hero-char">學</span>
+                <span class="hero-grid-cross hero-grid-cross-v"></span>
+                <span class="hero-grid-cross hero-grid-cross-h"></span>
+              </div>
+              <span class="hero-seal">粵</span>
+            </div>
+            <div class="float-card float-audio">
+              <span class="float-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+              </span>
+              <span><strong>點一點</strong><small>聽粵語讀音</small></span>
+            </div>
+            <div class="float-card float-read">
+              <span class="float-icon float-icon-jade">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v14H4z"/><path d="M13 5h7v14h-7z"/></svg>
+              </span>
+              <span><strong>自動配對</strong><small>按年級揀文章</small></span>
+            </div>
+            <span class="hero-scribble">一筆一畫</span>
+          </div>
+        </div>
+
+        <div class="section-head home-section-head">
+          <div>
+            <span class="eyebrow">今日建議</span>
+            <h2>由呢一度開始</h2>
+          </div>
+          <div class="grade-tabs" id="home-grade-tabs" role="tablist" aria-label="選擇年級"></div>
+        </div>
+
+        <div class="home-grid">
+          <article class="feature-card char-feature">
+            <div class="feature-card-head">
+              <span class="card-kicker">今日生字</span>
+              <span class="grade-chip" id="home-char-grade">P1</span>
+            </div>
+            <div class="home-char-main">
+              <div class="mini-grid"><span id="home-char-glyph">校</span></div>
+              <div class="home-char-copy">
+                <div class="jyutping" id="home-char-jyutping">haau6</div>
+                <h3 id="home-char-word">學校</h3>
+                <p id="home-char-meaning">學校，是小朋友學習和成長的地方。</p>
+              </div>
+            </div>
+            <div class="feature-card-actions">
+              <button class="btn btn-primary btn-small" type="button" id="home-char-write">去描紅</button>
+              <button class="btn btn-quiet btn-small" type="button" id="home-char-speak">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+                聽粵音
+              </button>
+            </div>
+          </article>
+
+          <article class="feature-card article-feature">
+            <div class="feature-card-head">
+              <span class="card-kicker">今日文章</span>
+              <span class="grade-chip" id="home-article-grade">P1</span>
+            </div>
+            <div class="article-feature-body">
+              <div class="article-feature-tags" id="home-article-tags"></div>
+              <h3 id="home-article-title">小一的早晨</h3>
+              <p id="home-article-blurb">背起書包，走進校門，開始一天的小一生活。</p>
+              <div class="article-feature-meta" id="home-article-meta">約 1 分鐘 · 3 條問題</div>
+            </div>
+            <div class="feature-card-actions">
+              <button class="btn btn-primary btn-small" type="button" id="home-article-read">開始閱讀</button>
+              <button class="btn btn-quiet btn-small" type="button" id="home-article-shuffle">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l8 10h4"/><path d="m17 14 3 3-3 3"/><path d="M4 17h4l2-2.5"/><path d="M14 9.5 16 7h4"/><path d="m17 4 3 3-3 3"/></svg>
+                換一篇
+              </button>
+            </div>
+          </article>
+
+          <article class="feature-card method-feature">
+            <span class="card-kicker">點樣學</span>
+            <h3>聽 · 描 · 讀</h3>
+            <ol class="method-list">
+              <li><span>01</span><div><strong>先聽</strong><small>點生字，聽清楚粵語讀音。</small></div></li>
+              <li><span>02</span><div><strong>再描</strong><small>在田字格裏，一筆一畫描紅。</small></div></li>
+              <li><span>03</span><div><strong>後讀</strong><small>讀短文，回答問題，檢查理解。</small></div></li>
+            </ol>
+            <p class="method-note">每天十分鐘，慢慢累積。</p>
+          </article>
+        </div>
+
+        <div class="stats-strip">
+          <div class="stat"><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><div><strong id="stat-chars">0</strong><small>已練生字</small></div></div>
+          <div class="stat"><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v14H4z"/><path d="M13 5h7v14h-7z"/></svg></span><div><strong id="stat-articles">0</strong><small>完成文章</small></div></div>
+          <div class="stat"><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.4l6.1-.9Z"/></svg></span><div><strong id="stat-score">—</strong><small>閱讀平均分</small></div></div>
+          <div class="stat stat-quote"><span>「不怕慢，只怕站。」</span><small>每天寫一點，就會愈寫愈好。</small></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= WRITE ================= -->
+    <section id="view-write" class="view" aria-labelledby="write-title">
+      <div class="wrap">
+        <div class="page-head">
+          <div>
+            <span class="eyebrow">生字描紅</span>
+            <h1 id="write-title">慢慢寫，寫好每一筆。</h1>
+            <p>揀一個生字，聽粵音、看解釋，再在田字格裏描紅。</p>
+          </div>
+          <div class="write-toolbar">
+            <div class="grade-tabs" id="write-grade-tabs" role="tablist" aria-label="選擇年級"></div>
+            <label class="search-box">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+              <input id="char-search" type="search" placeholder="搜尋生字…" autocomplete="off" aria-label="搜尋生字">
+            </label>
+          </div>
+        </div>
+
+        <div class="write-layout">
+          <aside class="char-panel">
+            <div class="panel-head"><span>生字庫</span><span id="char-count">10 個</span></div>
+            <div class="char-grid" id="char-grid"></div>
+            <p class="panel-hint" id="char-panel-hint">P1 · 每個年級 10 個生字</p>
+          </aside>
+
+          <section class="practice-panel">
+            <div class="practice-top">
+              <div class="practice-title">
+                <span class="grade-chip" id="practice-grade">P1</span>
+                <h2 id="practice-char">校</h2>
+                <div class="practice-jyutping" id="practice-jyutping">haau6</div>
+              </div>
+              <div class="practice-actions">
+                <button class="btn btn-quiet btn-small" type="button" id="speak-char">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+                  聽粵音
+                </button>
+                <button class="btn btn-quiet btn-small" type="button" id="open-strokes">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                  筆順示範
+                </button>
+              </div>
+            </div>
+
+            <div class="practice-stage">
+              <div class="trace-column">
+                <div class="tian-grid" id="tian-grid">
+                  <span class="trace-guide" id="trace-guide">校</span>
+                  <canvas id="trace-canvas" aria-label="在田字格上描寫生字"></canvas>
+                </div>
+                <div class="trace-tools">
+                  <div class="tool-group" aria-label="筆的顏色">
+                    <span class="tool-label">顏色</span>
+                    <button class="color-dot is-active" type="button" data-color="#2c2a26" style="--dot:#2c2a26" aria-label="墨黑色"></button>
+                    <button class="color-dot" type="button" data-color="#b23a34" style="--dot:#b23a34" aria-label="朱紅色"></button>
+                    <button class="color-dot" type="button" data-color="#356b8c" style="--dot:#356b8c" aria-label="藍色"></button>
+                  </div>
+                  <div class="tool-group" aria-label="筆的粗細">
+                    <span class="tool-label">粗細</span>
+                    <button class="size-dot" type="button" data-size="4" aria-label="細筆"><span style="width:4px;height:4px"></span></button>
+                    <button class="size-dot is-active" type="button" data-size="7" aria-label="中筆"><span style="width:8px;height:8px"></span></button>
+                    <button class="size-dot" type="button" data-size="12" aria-label="粗筆"><span style="width:13px;height:13px"></span></button>
+                  </div>
+                  <div class="tool-group tool-actions">
+                    <button class="tool-btn" type="button" id="undo-stroke">撤銷</button>
+                    <button class="tool-btn" type="button" id="clear-strokes">清除</button>
+                    <button class="tool-btn" type="button" id="toggle-guide" aria-pressed="true">隱藏範字</button>
+                  </div>
+                </div>
+              </div>
+
+              <aside class="char-info">
+                <div class="info-block">
+                  <span class="info-label">意思</span>
+                  <p id="char-meaning">學校，是小朋友學習和成長的地方。</p>
+                </div>
+                <div class="info-block">
+                  <span class="info-label">詞語</span>
+                  <div class="word-chips" id="char-words"></div>
+                </div>
+                <div class="info-block">
+                  <span class="info-label">文中例句</span>
+                  <blockquote id="char-sentence">早上，我背著書包，跟媽媽說再見。</blockquote>
+                </div>
+                <div class="info-actions">
+                  <button class="btn btn-primary btn-block" type="button" id="next-char">下一個生字</button>
+                  <span class="practiced-badge" id="practiced-badge" hidden>✓ 已練習</span>
+                </div>
+              </aside>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= READ ================= -->
+    <section id="view-read" class="view" aria-labelledby="read-title">
+      <div class="wrap">
+        <div class="page-head">
+          <div>
+            <span class="eyebrow">閱讀理解</span>
+            <h1 id="read-title">讀一篇，想一想。</h1>
+            <p>按年級自動配對文章，讀完回答問題，看看自己明白多少。</p>
+          </div>
+          <div class="read-toolbar">
+            <div class="grade-tabs" id="read-grade-tabs" role="tablist" aria-label="選擇年級"></div>
+            <button class="btn btn-primary btn-small" type="button" id="auto-article">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.4l6.1-.9Z"/></svg>
+              自動配對文章
+            </button>
+          </div>
+        </div>
+
+        <div class="read-layout">
+          <article class="article-card">
+            <div class="article-meta">
+              <span class="grade-chip" id="article-grade">P1</span>
+              <span class="article-tags" id="article-tags"></span>
+              <span class="article-length" id="article-length"></span>
+              <span class="article-done" id="article-done" hidden>已完成</span>
+            </div>
+            <h2 id="article-title">小一的早晨</h2>
+            <p class="article-blurb" id="article-blurb"></p>
+            <div class="article-actions">
+              <button class="btn btn-primary btn-small" type="button" id="read-aloud">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+                聽全文
+              </button>
+              <button class="btn btn-quiet btn-small" type="button" id="shuffle-article">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l8 10h4"/><path d="m17 14 3 3-3 3"/><path d="M4 17h4l2-2.5"/><path d="M14 9.5 16 7h4"/><path d="m17 4 3 3-3 3"/></svg>
+                換一篇
+              </button>
+              <span class="read-aloud-hint" id="read-aloud-hint">點文章中的生字，也可以聽粵音。</span>
+            </div>
+            <div class="article-body" id="article-body"></div>
+            <div class="article-footer">
+              <span class="article-footer-label">本文生字</span>
+              <div class="key-char-list" id="article-key-chars"></div>
+            </div>
+          </article>
+
+          <aside class="quiz-card">
+            <div class="quiz-head">
+              <div><span class="card-kicker">讀後理解</span><h3>你明白了嗎？</h3></div>
+              <span class="quiz-progress" id="quiz-progress">0 / 3</span>
+            </div>
+            <div class="quiz-list" id="quiz-list"></div>
+            <div class="quiz-result" id="quiz-result" hidden></div>
+            <div class="quiz-actions">
+              <button class="btn btn-quiet btn-small" type="button" id="retry-quiz">再試一次</button>
+              <button class="btn btn-primary btn-small" type="button" id="next-article">下一篇</button>
+            </div>
+          </aside>
+        </div>
+
+        <div class="article-shelf">
+          <div class="shelf-head">
+            <h3>同年級文章</h3>
+            <span id="shelf-note">P1 · 2 篇</span>
+          </div>
+          <div class="shelf-grid" id="article-shelf"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div>
+        <div class="footer-brand">字裏行間</div>
+        <p>為香港及澳門小學生而設的中文練習站。每天十分鐘，慢慢累積。</p>
+      </div>
+      <div class="footer-notes">
+        <p>粵拼資料：<a href="https://github.com/rime/rime-cantonese" target="_blank" rel="noreferrer">Rime Cantonese</a>（CC BY 4.0）· 筆順：<a href="https://hanziwriter.org/" target="_blank" rel="noreferrer">Hanzi Writer</a>（MIT）/ <a href="https://github.com/skishore/makemeahanzi" target="_blank" rel="noreferrer">Make Me a Hanzi</a>（Arphic Public License）</p>
+        <p>文章、字義與題目：本站原創 · 語音由瀏覽器的粵語語音提供</p>
+        <p class="footer-small">建議使用 Chrome 或 Safari；如沒有聲音，請檢查系統的粵語語音。</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 生字抽屜 -->
+  <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+  <aside class="char-drawer" id="char-drawer" aria-hidden="true" aria-label="生字資料">
+    <button class="drawer-close" type="button" id="drawer-close" aria-label="關閉">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>
+    </button>
+    <div class="drawer-top">
+      <span class="grade-chip" id="drawer-grade">P1</span>
+      <span class="drawer-kicker">生字卡</span>
+    </div>
+    <div class="drawer-char" id="drawer-char">校</div>
+    <div class="drawer-reading">
+      <span class="jyutping" id="drawer-jyutping">haau6</span>
+      <button class="btn btn-primary btn-small" type="button" id="drawer-speak">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+        聽粵音
+      </button>
+    </div>
+    <div class="drawer-section">
+      <span class="info-label">意思</span>
+      <p id="drawer-meaning"></p>
+    </div>
+    <div class="drawer-section">
+      <span class="info-label">詞語</span>
+      <div class="word-chips" id="drawer-words"></div>
+    </div>
+    <div class="drawer-section drawer-quote">
+      <span class="info-label">文中例句</span>
+      <blockquote id="drawer-sentence"></blockquote>
+    </div>
+    <button class="btn btn-primary btn-block" type="button" id="drawer-practice">去描紅</button>
+    <p class="drawer-hint">提示：點詞語也可以聽粵音。</p>
+  </aside>
+
+  <!-- 筆順示範 -->
+  <div class="modal" id="stroke-modal" hidden>
+    <div class="modal-backdrop" data-close-modal="stroke"></div>
+    <div class="modal-card stroke-modal-card" role="dialog" aria-modal="true" aria-labelledby="stroke-title">
+      <button class="modal-close" type="button" data-close-modal="stroke" aria-label="關閉">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>
+      </button>
+      <span class="eyebrow">筆順示範</span>
+      <h2 id="stroke-title"><span id="stroke-char">校</span><small class="jyutping" id="stroke-jyutping">haau6</small></h2>
+      <p class="modal-lead">跟住動畫，一筆一筆寫。看完可以回到田字格試試。</p>
+      <div class="stroke-target-wrap"><div id="stroke-target" aria-label="筆順動畫"></div></div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" type="button" id="play-strokes">播放筆順</button>
+        <span class="modal-note" id="stroke-note">可以重複播放，慢慢看清楚。</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 學習記錄 -->
+  <div class="modal" id="progress-modal" hidden>
+    <div class="modal-backdrop" data-close-modal="progress"></div>
+    <div class="modal-card progress-modal-card" role="dialog" aria-modal="true" aria-labelledby="progress-title">
+      <button class="modal-close" type="button" data-close-modal="progress" aria-label="關閉">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>
+      </button>
+      <span class="eyebrow">學習記錄</span>
+      <h2 id="progress-title">一步一步，看見進步。</h2>
+      <div class="progress-summary" id="progress-summary"></div>
+      <div class="progress-columns">
+        <section>
+          <h3>已練習生字</h3>
+          <div class="progress-char-list" id="progress-char-list"></div>
+        </section>
+        <section>
+          <h3>已完成文章</h3>
+          <div class="progress-article-list" id="progress-article-list"></div>
+        </section>
+      </div>
+      <div class="modal-actions progress-actions">
+        <button class="btn btn-quiet btn-small" type="button" id="reset-progress">清除學習記錄</button>
+        <span class="modal-note">記錄只保存在這部裝置的瀏覽器。</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="assets/hanzi-writer.min.js"></script>
+  <script src="data.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>
