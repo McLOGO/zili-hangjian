@@ -1,8 +1,16 @@
 # 字裏行間 · 小學中文學習站
 
+線上版（GitHub Pages）：**https://mclogo.github.io/zili-hangjian/**
+
+GitHub 原始碼：**https://github.com/McLOGO/zili-hangjian**
+
 本機網址：**http://127.0.0.1:8090**
 
-## 啟動網站
+## 部署
+
+網站已發佈到 GitHub Pages，push 到 `main` 分支後會自動重新建立。
+
+## 本機啟動
 
 在專案根目錄執行：
 
