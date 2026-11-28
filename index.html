@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fbf7ef">
   <meta name="description" content="字裏行間：小學中文學習站，提供生字描紅、粵語讀音、字義解釋，以及按年級自動配對的閱讀理解文章。">
-  <title>字裏行間 · 小學中文學習站</title>
+  <title>字裏行間 · 澳門小學中文學習站</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23b23a34'/%3E%3Ctext x='32' y='45' font-size='40' text-anchor='middle' fill='white' font-family='serif'%3E%E5%AD%97%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="assets/styles.css">
 </head>
@@ -16,11 +16,12 @@
     <div class="topbar-inner">
       <a class="brand" href="#home" data-nav="home" aria-label="字裏行間，返回首頁">
         <span class="brand-seal" aria-hidden="true">字</span>
-        <span class="brand-text"><strong>字裏行間</strong><small>小學中文學習站</small></span>
+        <span class="brand-text"><strong>字裏行間</strong><small>澳門小學中文</small></span>
       </a>
 
       <nav class="nav" aria-label="主要導覽">
         <a class="nav-link is-active" href="#home" data-nav="home">首頁</a>
+        <a class="nav-link" href="#curriculum" data-nav="curriculum">課程</a>
         <a class="nav-link" href="#write" data-nav="write">生字描紅</a>
         <a class="nav-link" href="#read" data-nav="read">閱讀理解</a>
         <button class="nav-link nav-button" type="button" data-open="progress">學習記錄</button>
@@ -43,9 +44,9 @@
       <div class="wrap">
         <div class="hero">
           <div class="hero-copy">
-            <span class="eyebrow">小學中文 · 粵語學習</span>
+            <span class="eyebrow">澳門小學中文 · 粵語學習</span>
             <h1 id="home-title">一筆一畫，<br><span>讀懂中文。</span></h1>
-            <p class="hero-lead">由生字描紅、粵語讀音，到按年級配對的閱讀理解，陪小朋友慢慢打好中文基礎。</p>
+            <p class="hero-lead">參照澳門小學中文課程精神，由生字描紅、粵語讀音，到按年級及學期配對的閱讀理解，陪小朋友慢慢打好中文基礎。</p>
             <div class="hero-actions">
               <button class="btn btn-primary" type="button" data-go="write">
                 開始寫字
@@ -55,11 +56,14 @@
                 今日閱讀
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M4 9h16"/></svg>
               </button>
+              <button class="btn btn-ghost" type="button" data-go="curriculum">
+                課程總覽
+              </button>
             </div>
             <div class="hero-meta">
-              <span><strong>60</strong> 個精選生字</span>
-              <span><strong>12</strong> 篇分級文章</span>
-              <span><strong>P1–P6</strong> 逐年級</span>
+              <span><strong id="hero-char-count">120</strong> 個精選生字</span>
+              <span><strong id="hero-article-count">24</strong> 篇分級文章</span>
+              <span><strong id="hero-unit-count">24</strong> 個學習單元</span>
             </div>
           </div>
 
@@ -141,14 +145,24 @@
 
           <article class="feature-card method-feature">
             <span class="card-kicker">點樣學</span>
-            <h3>聽 · 描 · 讀</h3>
+            <h3>聽 · 描 · 讀 · 寫</h3>
             <ol class="method-list">
               <li><span>01</span><div><strong>先聽</strong><small>點生字，聽清楚粵語讀音。</small></div></li>
               <li><span>02</span><div><strong>再描</strong><small>在田字格裏，一筆一畫描紅。</small></div></li>
-              <li><span>03</span><div><strong>後讀</strong><small>讀短文，回答問題，檢查理解。</small></div></li>
+              <li><span>03</span><div><strong>後讀</strong><small>讀文章，回答問題，檢查理解。</small></div></li>
+              <li><span>04</span><div><strong>再寫</strong><small>用詞語和句式，完成小任務和說寫練習。</small></div></li>
             </ol>
             <p class="method-note">每天十分鐘，慢慢累積。</p>
           </article>
+        </div>
+
+        <div class="curriculum-band">
+          <div class="curriculum-band-copy">
+            <span class="eyebrow">澳門課程</span>
+            <h3>P1–P6 · 24 個學習單元</h3>
+            <p>對照澳門《小學教育階段中文基本學力要求》六個範疇：聆聽、說話、識字與寫字、閱讀、寫作、綜合運用。</p>
+          </div>
+          <button class="btn btn-primary btn-small" type="button" data-go="curriculum">睇課程總覽</button>
         </div>
 
         <div class="stats-strip">
@@ -160,6 +174,38 @@
       </div>
     </section>
 
+    <!-- ================= CURRICULUM ================= -->
+    <section id="view-curriculum" class="view" aria-labelledby="curriculum-title">
+      <div class="wrap">
+        <div class="page-head curriculum-head">
+          <div>
+            <span class="eyebrow">澳門小學中文課程</span>
+            <h1 id="curriculum-title">P1–P6，循序漸進。</h1>
+            <p>對照澳門《小學教育階段中文基本學力要求》六個範疇，將識字、閱讀、寫作、聆聽、說話和綜合運用貫穿 24 個學習單元。</p>
+          </div>
+          <div class="grade-tabs" id="curriculum-grade-tabs" role="tablist" aria-label="選擇年級"></div>
+        </div>
+
+        <div class="curriculum-summary" id="curriculum-summary"></div>
+        <div class="domain-strip" id="domain-strip"></div>
+
+        <div class="section-head curriculum-section-head">
+          <div><span class="eyebrow">單元編排</span><h2 id="curriculum-grade-title">小一</h2></div>
+          <span class="unit-count" id="curriculum-unit-count">4 個單元 · 20 個生字</span>
+        </div>
+        <div class="unit-grid" id="unit-grid"></div>
+
+        <div class="curriculum-sources">
+          <div class="curriculum-sources-copy">
+            <span class="eyebrow">課程依據</span>
+            <h3>對照澳門官方文件</h3>
+            <p>本站按六個學習範疇及第一／第二學習階段的精神設計，並非官方教材；實際教學以學校課程為準。文章、題目和字義均為原創。</p>
+          </div>
+          <ul id="curriculum-source-list"></ul>
+        </div>
+      </div>
+    </section>
+
     <!-- ================= WRITE ================= -->
     <section id="view-write" class="view" aria-labelledby="write-title">
       <div class="wrap">
@@ -167,7 +213,7 @@
           <div>
             <span class="eyebrow">生字描紅</span>
             <h1 id="write-title">慢慢寫，寫好每一筆。</h1>
-            <p>揀一個生字，聽粵音、看解釋，再在田字格裏描紅。</p>
+            <p>P1–P6 共 120 個生字：聽粵音、看解釋，再在田字格裏描紅。</p>
           </div>
           <div class="write-toolbar">
             <div class="grade-tabs" id="write-grade-tabs" role="tablist" aria-label="選擇年級"></div>
@@ -191,6 +237,7 @@
                 <span class="grade-chip" id="practice-grade">P1</span>
                 <h2 id="practice-char">校</h2>
                 <div class="practice-jyutping" id="practice-jyutping">haau6</div>
+                <span class="practice-unit" id="practice-unit">上學期 · 第1單元</span>
               </div>
               <div class="practice-actions">
                 <button class="btn btn-quiet btn-small" type="button" id="speak-char">
@@ -262,10 +309,17 @@
           <div>
             <span class="eyebrow">閱讀理解</span>
             <h1 id="read-title">讀一篇，想一想。</h1>
-            <p>按年級自動配對文章，讀完回答問題，看看自己明白多少。</p>
+            <p>按年級及學期自動配對文章，讀完回答問題，看看自己明白多少。</p>
           </div>
           <div class="read-toolbar">
-            <div class="grade-tabs" id="read-grade-tabs" role="tablist" aria-label="選擇年級"></div>
+            <div class="read-filter-row">
+              <div class="grade-tabs" id="read-grade-tabs" role="tablist" aria-label="選擇年級"></div>
+              <div class="semester-tabs" id="read-semester-tabs" role="tablist" aria-label="選擇學期">
+                <button class="semester-tab is-active" type="button" data-semester="0" aria-selected="true">全學年</button>
+                <button class="semester-tab" type="button" data-semester="1" aria-selected="false">上學期</button>
+                <button class="semester-tab" type="button" data-semester="2" aria-selected="false">下學期</button>
+              </div>
+            </div>
             <button class="btn btn-primary btn-small" type="button" id="auto-article">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.4l6.1-.9Z"/></svg>
               自動配對文章
@@ -277,6 +331,7 @@
           <article class="article-card">
             <div class="article-meta">
               <span class="grade-chip" id="article-grade">P1</span>
+              <span class="unit-chip" id="article-unit">上學期 · 第1單元</span>
               <span class="article-tags" id="article-tags"></span>
               <span class="article-length" id="article-length"></span>
               <span class="article-done" id="article-done" hidden>已完成</span>
@@ -295,6 +350,15 @@
               <span class="read-aloud-hint" id="read-aloud-hint">點文章中的生字，也可以聽粵音。</span>
             </div>
             <div class="article-body" id="article-body"></div>
+
+            <div class="vocab-section">
+              <div class="section-mini-head">
+                <span class="info-label">詞語補給站</span>
+                <span>點詞語聽粵音</span>
+              </div>
+              <div class="vocab-grid" id="article-vocab"></div>
+            </div>
+
             <div class="article-footer">
               <span class="article-footer-label">本文生字</span>
               <div class="key-char-list" id="article-key-chars"></div>
@@ -315,10 +379,37 @@
           </aside>
         </div>
 
+        <div class="practice-extras">
+          <section class="language-task-card">
+            <div class="section-mini-head">
+              <span class="info-label">語文小任務</span>
+              <span id="language-task-type">標點</span>
+            </div>
+            <h3>試一試</h3>
+            <p id="language-task-question">題目載入中…</p>
+            <div class="lt-options" id="language-task-options"></div>
+            <p class="explanation" id="language-task-feedback" hidden></p>
+          </section>
+
+          <section class="prompt-card">
+            <div class="section-mini-head">
+              <span class="info-label" id="prompt-type">說一說</span>
+              <span>寫下你的想法</span>
+            </div>
+            <h3>輪到你說</h3>
+            <p id="prompt-text">引導題目載入中…</p>
+            <textarea id="prompt-draft" rows="4" placeholder="在這裏寫下你的想法…"></textarea>
+            <div class="prompt-actions">
+              <button class="btn btn-primary btn-small" type="button" id="save-prompt">儲存</button>
+              <span id="prompt-status"></span>
+            </div>
+          </section>
+        </div>
+
         <div class="article-shelf">
           <div class="shelf-head">
             <h3>同年級文章</h3>
-            <span id="shelf-note">P1 · 2 篇</span>
+            <span id="shelf-note">P1 · 4 篇</span>
           </div>
           <div class="shelf-grid" id="article-shelf"></div>
         </div>

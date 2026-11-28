@@ -630,7 +630,7 @@ svg { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-wi
   .hero-meta { gap: 18px; }
   .home-grid { grid-template-columns: 1fr 1fr; }
   .method-feature { grid-column: 1 / -1; min-height: 0; }
-  .method-list { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .method-list { display: grid; grid-template-columns: repeat(4, 1fr); }
   .method-note { padding-top: 14px; }
   .write-layout { grid-template-columns: 250px minmax(0, 1fr); }
   .practice-stage { grid-template-columns: minmax(0, 1fr); }
@@ -793,3 +793,199 @@ body.no-scroll { overflow: hidden; }
 .site-footer a:hover { color: var(--red); }
 
 .practice-panel, .article-card { scroll-margin-top: 92px; }
+
+/* ============================================================
+   Macau curriculum expansion
+   ============================================================ */
+.unit-chip {
+  display: inline-flex; align-items: center;
+  padding: 4px 9px; border-radius: 999px;
+  background: var(--gold-soft); color: #8a6428;
+  font-size: 9.5px; font-weight: 600; letter-spacing: .06em;
+  white-space: nowrap;
+}
+.practice-unit {
+  display: inline-flex; align-items: center;
+  padding: 3px 9px; border-radius: 999px;
+  background: var(--paper-deep); color: var(--muted);
+  font-size: 9px; letter-spacing: .06em; align-self: center;
+}
+
+/* home curriculum band */
+.curriculum-band {
+  display: flex; align-items: center; justify-content: space-between; gap: 24px;
+  margin-top: 22px; padding: 22px 26px;
+  background: linear-gradient(135deg, #fdf8ef, #f7e9e4);
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+}
+.curriculum-band-copy h3 { margin: 2px 0 5px; font-family: var(--font-kai); font-size: 26px; font-weight: 500; }
+.curriculum-band-copy p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.7; max-width: 700px; }
+.curriculum-band .eyebrow { margin-bottom: 3px; }
+
+/* curriculum view */
+.curriculum-head h1 { max-width: 780px; }
+.curriculum-summary {
+  display: grid; grid-template-columns: 1.05fr 1fr 1.25fr; gap: 24px;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 26px; box-shadow: var(--shadow-soft);
+}
+.stage-chip {
+  display: inline-flex; padding: 5px 10px; border-radius: 999px;
+  background: var(--jade-soft); color: #2e5f50;
+  font-size: 9.5px; font-weight: 600; letter-spacing: .06em;
+}
+.curriculum-summary-main h2 { margin: 10px 0 4px; font-family: var(--font-kai); font-size: 38px; font-weight: 500; line-height: 1.1; }
+.curriculum-summary-main p { margin: 0; color: var(--ink-soft); font-size: 12px; line-height: 1.8; }
+.curriculum-summary-block { border-left: 1px solid var(--line); padding-left: 22px; }
+.curriculum-summary-block p { margin: 0; color: var(--ink-soft); font-size: 12px; line-height: 1.9; }
+.curriculum-milestones { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.curriculum-milestones li { position: relative; padding-left: 13px; color: var(--ink-soft); font-size: 11px; line-height: 1.65; }
+.curriculum-milestones li::before { content: ""; position: absolute; left: 0; top: .55em; width: 4px; height: 4px; border-radius: 50%; background: var(--red); }
+
+.domain-strip {
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px;
+  margin-top: 14px;
+}
+.domain-pill {
+  display: flex; align-items: center; gap: 9px;
+  padding: 11px 12px; border: 1px solid var(--line); border-radius: 14px;
+  background: rgba(255, 253, 249, .7);
+}
+.domain-short {
+  flex: none; width: 28px; height: 28px; border-radius: 9px;
+  display: grid; place-items: center;
+  background: var(--red-faint); color: var(--red-dark);
+  font-family: var(--font-kai); font-size: 16px;
+}
+.domain-pill strong { display: block; font-size: 10.5px; }
+.domain-pill small { display: block; margin-top: 2px; color: var(--muted); font-size: 8.5px; line-height: 1.45; }
+.curriculum-section-head { margin-top: 30px; padding-bottom: 16px; }
+.unit-count { color: var(--muted); font-size: 10.5px; letter-spacing: .06em; }
+.unit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.unit-card {
+  background: var(--card); border: 1px solid var(--line); border-radius: 20px;
+  padding: 20px; box-shadow: var(--shadow-soft);
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.unit-card:hover { transform: translateY(-2px); border-color: #cfaeaa; box-shadow: var(--shadow); }
+.unit-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.unit-badge { color: #8a6428; background: var(--gold-soft); border-radius: 999px; padding: 4px 9px; font-size: 9px; font-weight: 600; letter-spacing: .05em; }
+.domain-tag { color: #2e5f50; background: var(--jade-soft); border-radius: 999px; padding: 4px 9px; font-size: 9px; letter-spacing: .04em; }
+.unit-card h3 { margin: 0 0 4px; font-family: var(--font-kai); font-size: 25px; font-weight: 500; }
+.unit-theme { margin: 0 0 8px; color: var(--muted); font-size: 10px; letter-spacing: .03em; }
+.unit-focus { margin: 0 0 12px; color: var(--ink-soft); font-size: 11.5px; line-height: 1.65; }
+.unit-meta { display: flex; flex-wrap: wrap; gap: 10px; color: var(--muted); font-size: 9px; letter-spacing: .04em; }
+.unit-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
+.unit-actions .btn { padding: 7px 12px; font-size: 10.5px; }
+.curriculum-sources {
+  display: grid; grid-template-columns: 1.2fr 1fr; gap: 32px;
+  margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--line);
+}
+.curriculum-sources-copy h3 { margin: 2px 0 8px; font-family: var(--font-kai); font-size: 25px; font-weight: 500; }
+.curriculum-sources-copy p { margin: 0; color: var(--muted); font-size: 10.5px; line-height: 1.8; max-width: 600px; }
+.curriculum-sources ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.curriculum-sources li { border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.curriculum-sources a { display: inline-flex; gap: 6px; align-items: baseline; color: var(--red-dark); font-size: 10.5px; line-height: 1.6; }
+.curriculum-sources a::after { content: "↗"; font-size: 9px; color: var(--muted); }
+
+/* read filters + vocab + extras */
+.read-filter-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.semester-tabs { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper-deep); }
+.semester-tab {
+  border: 0; background: none; border-radius: 999px; cursor: pointer;
+  padding: 6px 10px; font-size: 10px; color: var(--muted); white-space: nowrap;
+}
+.semester-tab.is-active { background: var(--card); color: var(--red-dark); box-shadow: 0 4px 10px -9px rgba(68,50,32,.6); }
+.vocab-section { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.section-mini-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 9px; }
+.section-mini-head > span:last-child { color: var(--muted); font-size: 9px; letter-spacing: .04em; }
+.vocab-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+.vocab-card {
+  display: flex; flex-direction: column; gap: 4px;
+  border: 1px solid var(--line); border-radius: 12px; background: #fffdfa;
+  padding: 9px 10px; min-width: 0;
+}
+.vocab-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.vocab-top strong { font-family: var(--font-kai); font-size: 21px; font-weight: 500; line-height: 1.1; }
+.vocab-speak {
+  flex: none; width: 24px; height: 24px; border-radius: 50%;
+  border: 1px solid var(--line); background: var(--red-faint); color: var(--red-dark);
+  display: grid; place-items: center; cursor: pointer; padding: 0;
+}
+.vocab-speak svg { width: 12px; height: 12px; }
+.vocab-speak:hover { background: var(--red); color: #fff; }
+.vocab-card .jyutping { font-size: 8px; }
+.vocab-card p { margin: 0; color: var(--muted); font-size: 8.5px; line-height: 1.5; }
+
+.practice-extras { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 22px; }
+.language-task-card, .prompt-card {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 24px; box-shadow: var(--shadow-soft);
+}
+.language-task-card h3, .prompt-card h3 { margin: 0 0 8px; font-family: var(--font-kai); font-size: 24px; font-weight: 500; }
+.language-task-card > p, .prompt-card > p { margin: 0 0 12px; color: var(--ink-soft); font-size: 12.5px; line-height: 1.8; }
+.lt-options { display: flex; flex-direction: column; gap: 7px; }
+.lt-option {
+  display: flex; align-items: center; gap: 9px; width: 100%;
+  border: 1px solid var(--line); border-radius: 10px; background: #fffdfa;
+  padding: 9px 11px; text-align: left; font-size: 11.5px; line-height: 1.5; color: var(--ink-soft); cursor: pointer;
+}
+.lt-option:hover:not(:disabled) { border-color: #cfaeaa; background: var(--red-faint); }
+.lt-option:disabled { cursor: default; }
+.lt-option .opt-mark { flex: none; width: 19px; height: 19px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line); font-size: 9px; color: var(--muted); }
+.lt-option.is-correct { border-color: #a9cdbf; background: var(--jade-soft); color: #2e5f50; }
+.lt-option.is-correct .opt-mark { background: var(--jade); border-color: var(--jade); color: #fff; }
+.lt-option.is-wrong { border-color: #e3b0aa; background: #fbecea; color: var(--red-dark); }
+.lt-option.is-wrong .opt-mark { background: var(--red); border-color: var(--red); color: #fff; }
+.prompt-card textarea {
+  width: 100%; min-height: 112px; resize: vertical;
+  border: 1px solid var(--line-strong); border-radius: 12px;
+  background: #fffdfa; color: var(--ink); padding: 11px 12px;
+  font-family: var(--font-ui); font-size: 12px; line-height: 1.8; outline: none;
+}
+.prompt-card textarea:focus { border-color: #cfaeaa; box-shadow: 0 0 0 3px rgba(178,58,52,.08); }
+.prompt-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+#prompt-status { color: var(--jade); font-size: 9.5px; }
+
+@media (max-width: 1120px) {
+  .curriculum-summary { grid-template-columns: 1fr 1fr; }
+  .curriculum-summary-block:last-child { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); padding-left: 0; padding-top: 16px; }
+  .domain-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .vocab-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .curriculum-summary { grid-template-columns: 1fr; }
+  .curriculum-summary-block { border-left: 0; border-top: 1px solid var(--line); padding-left: 0; padding-top: 16px; }
+  .curriculum-summary-block:last-child { grid-column: auto; }
+  .unit-grid { grid-template-columns: 1fr; }
+  .curriculum-sources { grid-template-columns: 1fr; gap: 18px; }
+  .practice-extras { grid-template-columns: 1fr; }
+  .read-filter-row { justify-content: flex-start; }
+}
+@media (max-width: 720px) {
+  .curriculum-band { flex-direction: column; align-items: flex-start; }
+  .curriculum-summary { padding: 20px; }
+  .domain-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vocab-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .practice-extras { gap: 14px; }
+  .language-task-card, .prompt-card { padding: 18px; }
+}
+@media (max-width: 460px) {
+  .read-filter-row { flex-direction: column; align-items: flex-start; }
+  .semester-tabs { width: 100%; justify-content: space-between; }
+  .semester-tab { flex: 1; }
+  .vocab-grid { grid-template-columns: 1fr; }
+  .vocab-card { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+  .vocab-card .jyutping, .vocab-card p { grid-column: 1 / -1; }
+  .curriculum-sources a { font-size: 10px; }
+}
+
+@media (max-width: 360px) {
+  .nav { gap: 2px; }
+  .nav-link { padding: 6px 7px; font-size: 11px; }
+  .brand-text strong { font-size: 16px; }
+  .method-feature h3 { white-space: nowrap; }
+}
+@media (max-width: 460px) {
+  .method-feature h3 { font-size: 24px; white-space: nowrap; }
+}

@@ -16,7 +16,10 @@
   const ARTICLES = DATA.articles;
   const CHAR_MAP = new Map(CHARS.map(c => [c.char, c]));
   const ARTICLE_MAP = new Map(ARTICLES.map(a => [a.id, a]));
-  const GRADES = DATA.meta.grades;
+  const GRADES = [1, 2, 3, 4, 5, 6];
+  const GRADE_INFO = DATA.gradeInfo || {};
+  const DOMAINS = DATA.domains || [];
+  const SOURCES = DATA.sources || [];
   const STORAGE_KEY = 'zili-progress-v1';
 
   const ICON_SPEAKER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
@@ -30,6 +33,7 @@
       practiced: {},
       articles: {},
       grade: 1,
+      semester: 0,
       lastChar: null,
       lastArticle: null,
     };
@@ -77,7 +81,7 @@
     if (statScore) statScore.textContent = avg === null ? '—' : `${avg}%`;
 
     const header = $('#header-progress-text');
-    if (header) header.textContent = `已練 ${practicedCount} 字`;
+    if (header) header.textContent = `已練 ${practicedCount} / ${DATA.meta.characterCount} 字`;
 
     const badge = $('#practiced-badge');
     if (badge && state.selectedChar) {
@@ -198,6 +202,7 @@
   const state = {
     view: 'home',
     grade: progress.grade,
+    semester: Number(progress.semester) || 0,
     homeChar: null,
     homeArticle: null,
     selectedChar: null,
@@ -212,6 +217,8 @@
     canvasDpr: 1,
     quizAnswers: {},
     quizScore: 0,
+    languageAnswer: null,
+    promptArticleId: null,
     sentenceTexts: [],
     sentenceEls: [],
     reading: null,
@@ -227,6 +234,25 @@
     homeGradeTabs: $('#home-grade-tabs'),
     writeGradeTabs: $('#write-grade-tabs'),
     readGradeTabs: $('#read-grade-tabs'),
+    curriculumGradeTabs: $('#curriculum-grade-tabs'),
+    curriculumSummary: $('#curriculum-summary'),
+    domainStrip: $('#domain-strip'),
+    curriculumGradeTitle: $('#curriculum-grade-title'),
+    curriculumUnitCount: $('#curriculum-unit-count'),
+    unitGrid: $('#unit-grid'),
+    curriculumSourceList: $('#curriculum-source-list'),
+    readSemesterTabs: $('#read-semester-tabs'),
+    articleUnit: $('#article-unit'),
+    articleVocab: $('#article-vocab'),
+    languageTaskType: $('#language-task-type'),
+    languageTaskQuestion: $('#language-task-question'),
+    languageTaskOptions: $('#language-task-options'),
+    languageTaskFeedback: $('#language-task-feedback'),
+    promptType: $('#prompt-type'),
+    promptText: $('#prompt-text'),
+    promptDraft: $('#prompt-draft'),
+    promptStatus: $('#prompt-status'),
+    practiceUnit: $('#practice-unit'),
     charGrid: $('#char-grid'),
     charCount: $('#char-count'),
     charPanelHint: $('#char-panel-hint'),
@@ -341,8 +367,10 @@
   }
 
   function recommendArticle(grade, options = {}) {
-    const { excludeId = null, random = false } = options;
-    let pool = ARTICLES.filter(a => a.grade === grade && a.id !== excludeId);
+    const { excludeId = null, random = false, semester = state.semester } = options;
+    const inSemester = a => !semester || a.semester === semester;
+    let pool = ARTICLES.filter(a => a.grade === grade && inSemester(a) && a.id !== excludeId);
+    if (!pool.length) pool = ARTICLES.filter(a => a.grade === grade && inSemester(a));
     if (!pool.length) pool = ARTICLES.filter(a => a.grade === grade);
     if (!pool.length) return null;
     const unread = pool.filter(a => !progress.articles[a.id]?.completed);
@@ -360,11 +388,30 @@
     return `${count} 個`;
   }
 
+  function semesterLabel(semester) {
+    return semester === 1 ? '上學期' : semester === 2 ? '下學期' : '全學年';
+  }
+
+  function unitLabel(article) {
+    return article?.unitLabel || `${semesterLabel(article?.semester)} · 第${article?.unit || 1}單元`;
+  }
+
+  function promptKey(articleId) {
+    return `zili-prompt-${articleId}`;
+  }
+
+  function displayTags(article) {
+    const theme = article?.theme || '';
+    const tags = (article?.tags || []).filter(tag => tag && tag !== theme && !theme.includes(tag) && !tag.includes(theme));
+    return [theme, ...tags].filter(Boolean);
+  }
+
   /* ---------------------------------------------------------
      view routing
      --------------------------------------------------------- */
   function setView(name, options = {}) {
-    if (!['home', 'write', 'read'].includes(name)) name = 'home';
+    if (!['home', 'write', 'read', 'curriculum'].includes(name)) name = 'home';
+    if (name !== 'read' && state.promptArticleId) savePromptDraft(true);
     if (name !== 'read') stopReading();
     state.view = name;
     els.views.forEach(view => view.classList.toggle('is-active', view.id === `view-${name}`));
@@ -383,6 +430,9 @@
     if (name === 'read') {
       if (!state.selectedArticle) loadArticle(recommendArticle(state.grade));
     }
+    if (name === 'curriculum') {
+      renderCurriculum();
+    }
     if (!options.initial) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -396,8 +446,18 @@
       <button class="grade-tab${grade === state.grade ? ' is-active' : ''}" type="button"
               role="tab" aria-selected="${grade === state.grade}" data-grade="${grade}">${gradeLabel(grade)}</button>
     `).join('');
-    [els.homeGradeTabs, els.writeGradeTabs, els.readGradeTabs].forEach(el => {
+    [els.homeGradeTabs, els.writeGradeTabs, els.readGradeTabs, els.curriculumGradeTabs].forEach(el => {
       if (el) el.innerHTML = markup;
+    });
+    renderSemesterTabs();
+  }
+
+  function renderSemesterTabs() {
+    if (!els.readSemesterTabs) return;
+    els.readSemesterTabs.querySelectorAll('.semester-tab').forEach(button => {
+      const active = Number(button.dataset.semester) === state.semester;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-selected', String(active));
     });
   }
 
@@ -409,16 +469,82 @@
     saveProgress();
 
     state.homeChar = pickHomeChar(grade);
-    state.homeArticle = recommendArticle(grade);
+    state.homeArticle = recommendArticle(grade, { semester: 0 });
     state.selectedChar = firstCharOfGrade(grade);
-    state.selectedArticle = recommendArticle(grade);
+    state.selectedArticle = recommendArticle(grade, { semester: state.semester });
 
     renderGradeTabs();
     renderHome();
     renderCharGrid();
     selectChar(state.selectedChar, { skipSave: true });
     loadArticle(state.selectedArticle, { silent: true });
+    renderCurriculum();
     updateProgressUI();
+  }
+
+  /* ---------------------------------------------------------
+     curriculum
+     --------------------------------------------------------- */
+  function renderCurriculum() {
+    if (!els.unitGrid) return;
+    const info = GRADE_INFO[String(state.grade)] || GRADE_INFO[state.grade];
+    if (!info) return;
+    const units = info.units || ARTICLES.filter(a => a.grade === state.grade);
+
+    els.curriculumGradeTitle.textContent = info.title || gradeLabel(state.grade);
+    els.curriculumUnitCount.textContent = `${units.length} 個單元 · ${gradeChars(state.grade).length} 個生字`;
+
+    els.curriculumSummary.innerHTML = `
+      <div class="curriculum-summary-main">
+        <span class="stage-chip">${escapeHTML(info.stage || '')} · ${escapeHTML(info.stageRange || '')}</span>
+        <h2>${escapeHTML(info.title || gradeLabel(state.grade))}</h2>
+        <p>${escapeHTML(info.summary || '')}</p>
+      </div>
+      <div class="curriculum-summary-block">
+        <span class="info-label">年級重點</span>
+        <p>${escapeHTML(info.focus || '')}</p>
+      </div>
+      <div class="curriculum-summary-block">
+        <span class="info-label">學習里程碑</span>
+        <ul class="curriculum-milestones">
+          ${(info.milestones || []).map(item => `<li>${escapeHTML(item)}</li>`).join('')}
+        </ul>
+      </div>
+    `;
+
+    els.domainStrip.innerHTML = DOMAINS.map(domain => `
+      <div class="domain-pill">
+        <span class="domain-short">${escapeHTML(domain.short || '')}</span>
+        <div><strong>${escapeHTML(domain.name)}</strong><small>${escapeHTML(domain.desc)}</small></div>
+      </div>
+    `).join('');
+
+    els.unitGrid.innerHTML = units.map(unit => `
+      <article class="unit-card">
+        <div class="unit-card-top">
+          <span class="unit-badge">${escapeHTML(unit.unitLabel || '')}</span>
+          <span class="domain-tag">${escapeHTML(unit.domain || '')}</span>
+        </div>
+        <h3>${escapeHTML(unit.title)}</h3>
+        <p class="unit-theme">${escapeHTML(unit.theme || '')} · ${escapeHTML(unit.genre || '')}</p>
+        <p class="unit-focus">學習重點：${escapeHTML(unit.focus || '')}</p>
+        <div class="unit-meta">
+          <span>${unit.targetChars?.length || 5} 個生字</span>
+          <span>約 ${unit.minutes || 1} 分鐘</span>
+          <span>${unit.charCount || 0} 字</span>
+        </div>
+        <div class="unit-actions">
+          <button class="btn btn-primary btn-small" type="button" data-unit-article="${unit.id}">閱讀文章</button>
+          <button class="btn btn-quiet btn-small" type="button" data-unit-char="${unit.targetChars?.[0] || ''}">練生字</button>
+        </div>
+      </article>
+    `).join('');
+
+    if (els.curriculumSourceList) {
+      els.curriculumSourceList.innerHTML = SOURCES.map(source => `
+        <li><a href="${escapeHTML(source.url)}" target="_blank" rel="noreferrer">${escapeHTML(source.name)}</a></li>
+      `).join('');
+    }
   }
 
   /* ---------------------------------------------------------
@@ -429,14 +555,21 @@
       state.homeChar = pickHomeChar(state.grade);
     }
     if (!state.homeArticle || state.homeArticle.grade !== state.grade) {
-      state.homeArticle = recommendArticle(state.grade);
+      state.homeArticle = recommendArticle(state.grade, { semester: 0 });
     }
     const char = state.homeChar;
     const article = state.homeArticle;
     if (!char || !article) return;
 
+    const heroCharCount = $('#hero-char-count');
+    const heroArticleCount = $('#hero-article-count');
+    const heroUnitCount = $('#hero-unit-count');
+    if (heroCharCount) heroCharCount.textContent = String(DATA.meta.characterCount);
+    if (heroArticleCount) heroArticleCount.textContent = String(DATA.meta.articleCount);
+    if (heroUnitCount) heroUnitCount.textContent = String(DATA.meta.unitCount);
+
     els.homeCharGlyph.textContent = char.char;
-    els.homeCharGrade.textContent = gradeLabel(char.grade);
+    els.homeCharGrade.textContent = `${gradeLabel(char.grade)} · ${semesterLabel(char.semester)}`;
     els.homeCharWord.textContent = char.words[0] || char.char;
     els.homeCharJyutping.textContent = char.jyutping;
     els.homeCharMeaning.textContent = char.meaning;
@@ -444,9 +577,9 @@
     els.homeArticleGrade.textContent = gradeLabel(article.grade);
     els.homeArticleTitle.textContent = article.title;
     els.homeArticleBlurb.textContent = article.blurb;
-    els.homeArticleTags.innerHTML = article.tags.map(tag => `<span class="tag">${escapeHTML(tag)}</span>`).join('');
+    els.homeArticleTags.innerHTML = displayTags(article).slice(0, 3).map(tag => `<span class="tag">${escapeHTML(tag)}</span>`).join('');
     const done = progress.articles[article.id];
-    els.homeArticleMeta.textContent = `約 ${article.minutes} 分鐘 · 3 條問題 · ${article.charCount} 字${done?.completed ? ' · 已完成' : ''}`;
+    els.homeArticleMeta.textContent = `${article.unitLabel || ''} · 約 ${article.minutes} 分鐘 · 3 條問題 · ${article.charCount} 字${done?.completed ? ' · 已完成' : ''}`;
   }
 
   /* ---------------------------------------------------------
@@ -459,8 +592,7 @@
       list = CHARS.filter(c =>
         c.char.includes(query) ||
         c.words.some(w => w.includes(query)) ||
-        c.jyutping.toLowerCase().includes(query) ||
-        c.meaning.includes(query)
+        c.jyutping.toLowerCase().includes(query)
       );
     } else {
       list = gradeChars(state.grade);
@@ -469,7 +601,7 @@
     els.charCount.textContent = practiceCountLabel(list.length);
     els.charPanelHint.textContent = query
       ? `搜尋結果 · 共 ${list.length} 個生字`
-      : `${gradeLabel(state.grade)} · 每個年級 10 個生字`;
+      : `${gradeLabel(state.grade)} · 每個年級 20 個生字`;
 
     if (!list.length) {
       els.charGrid.innerHTML = '<p class="progress-empty" style="grid-column:1/-1;padding:18px 2px">找不到相關生字，試試其他字詞。</p>';
@@ -521,6 +653,7 @@
   function updatePracticePanel(char) {
     if (!char) return;
     els.practiceGrade.textContent = gradeLabel(char.grade);
+    els.practiceUnit.textContent = `${semesterLabel(char.semester)} · 第${char.unit}單元`;
     els.practiceChar.textContent = char.char;
     const alt = char.alt && char.alt[0]
       ? `<span class="alt-reading">另讀 ${char.alt[0].reading}（${char.alt[0].label}）</span>`
@@ -684,18 +817,22 @@
 
     article.paragraphs.forEach(paragraph => {
       const p = document.createElement('p');
-      splitSentences(paragraph).forEach(sentence => {
-        const span = document.createElement('span');
-        span.className = 'sentence';
-        const html = Array.from(sentence).map(ch => (
-          targets.has(ch)
-            ? `<button class="key-char" type="button" data-char="${ch}" aria-label="生字 ${ch}，點擊聽粵音">${ch}</button>`
-            : escapeHTML(ch)
-        )).join('');
-        span.innerHTML = html;
-        p.appendChild(span);
-        state.sentenceTexts.push(sentence);
-        state.sentenceEls.push(span);
+      const lines = String(paragraph).split('\n');
+      lines.forEach((line, lineIndex) => {
+        splitSentences(line).forEach(sentence => {
+          const span = document.createElement('span');
+          span.className = 'sentence';
+          const html = Array.from(sentence).map(ch => (
+            targets.has(ch)
+              ? `<button class="key-char" type="button" data-char="${ch}" aria-label="生字 ${ch}，點擊聽粵音">${ch}</button>`
+              : escapeHTML(ch)
+          )).join('');
+          span.innerHTML = html;
+          p.appendChild(span);
+          state.sentenceTexts.push(sentence);
+          state.sentenceEls.push(span);
+        });
+        if (lineIndex < lines.length - 1) p.appendChild(document.createElement('br'));
       });
       els.articleBody.appendChild(p);
     });
@@ -732,15 +869,90 @@
     }).join('');
   }
 
+  function renderVocab(article) {
+    if (!els.articleVocab) return;
+    els.articleVocab.innerHTML = (article.vocab || []).map(item => `
+      <div class="vocab-card">
+        <div class="vocab-top">
+          <strong>${escapeHTML(item.word)}</strong>
+          <button class="vocab-speak" type="button" data-word="${escapeHTML(item.word)}" aria-label="聽${escapeHTML(item.word)}的粵音" title="聽粵音">${ICON_SPEAKER}</button>
+        </div>
+        <span class="jyutping">${escapeHTML(item.jyutping || '')}</span>
+        <p>${escapeHTML(item.meaning || '')}</p>
+      </div>
+    `).join('');
+  }
+
+  function renderLanguageTask(article) {
+    const task = article.languageTask;
+    if (!task || !els.languageTaskQuestion) return;
+    state.languageAnswer = null;
+    els.languageTaskType.textContent = task.type || '語文任務';
+    els.languageTaskQuestion.textContent = task.question || '';
+    els.languageTaskFeedback.hidden = true;
+    els.languageTaskFeedback.textContent = task.explain || '';
+    els.languageTaskOptions.innerHTML = (task.options || []).map((option, index) => `
+      <button class="lt-option" type="button" data-lt-opt="${index}">
+        <span class="opt-mark">${'ABC'[index]}</span><span>${escapeHTML(option)}</span>
+      </button>
+    `).join('');
+  }
+
+  function renderPrompt(article) {
+    if (!els.promptDraft) return;
+    state.promptArticleId = article.id;
+    els.promptType.textContent = article.prompt?.type || '說一說';
+    els.promptText.textContent = article.prompt?.text || '';
+    let saved = '';
+    try { saved = localStorage.getItem(promptKey(article.id)) || ''; } catch (err) { /* ignore */ }
+    els.promptDraft.value = saved;
+    els.promptDraft.placeholder = article.prompt?.type === '寫一寫'
+      ? '在這裏寫下你的想法…'
+      : '可以先寫下關鍵詞或筆記，再試着說出來…';
+    els.promptStatus.textContent = saved ? '已儲存' : '';
+  }
+
+  function savePromptDraft(silent = false) {
+    if (!state.promptArticleId || !els.promptDraft) return;
+    const value = els.promptDraft.value;
+    try {
+      if (value.trim()) {
+        localStorage.setItem(promptKey(state.promptArticleId), value);
+        els.promptStatus.textContent = '已儲存';
+      } else {
+        localStorage.removeItem(promptKey(state.promptArticleId));
+        els.promptStatus.textContent = '';
+      }
+      if (!silent) showToast('已儲存你的想法。');
+    } catch (err) {
+      if (!silent) showToast('未能儲存，請檢查瀏覽器設定。');
+    }
+  }
+
+  function answerLanguageTask(index) {
+    const article = state.selectedArticle;
+    const task = article?.languageTask;
+    if (!task || state.languageAnswer !== null) return;
+    state.languageAnswer = index;
+    const correct = Number(task.answer);
+    els.languageTaskOptions.querySelectorAll('.lt-option').forEach((button, buttonIndex) => {
+      button.disabled = true;
+      if (buttonIndex === correct) button.classList.add('is-correct');
+      if (buttonIndex === index && index !== correct) button.classList.add('is-wrong');
+    });
+    els.languageTaskFeedback.hidden = false;
+    if (index === correct) showToast('答對了！');
+  }
+
   function renderShelf(article) {
-    const list = ARTICLES.filter(a => a.grade === article.grade);
-    els.shelfNote.textContent = `${gradeLabel(article.grade)} · ${list.length} 篇`;
+    const list = ARTICLES.filter(a => a.grade === article.grade && (!state.semester || a.semester === state.semester));
+    els.shelfNote.textContent = `${gradeLabel(article.grade)} · ${state.semester ? semesterLabel(state.semester) + ' · ' : ''}${list.length} 篇`;
     els.articleShelf.innerHTML = list.map(item => {
       const done = progress.articles[item.id];
       const isCurrent = item.id === article.id;
       return `<button class="shelf-card${isCurrent ? ' is-current' : ''}" type="button" data-article="${item.id}">
         <div class="shelf-card-top">
-          <span class="grade-chip">${gradeLabel(item.grade)}</span>
+          <span class="unit-badge">${escapeHTML(item.unitLabel || '')}</span>
           ${done?.completed
             ? `<span class="shelf-state">${done.bestScore}/${done.total}</span>`
             : '<span class="shelf-state unread">未讀</span>'}
@@ -753,13 +965,15 @@
 
   function loadArticle(article, options = {}) {
     if (!article) return;
+    if (state.promptArticleId && els.promptDraft) savePromptDraft(true);
     state.selectedArticle = article;
     progress.lastArticle = article.id;
     saveProgress();
     stopReading();
 
     els.articleGrade.textContent = gradeLabel(article.grade);
-    els.articleTags.innerHTML = article.tags.map(tag => `<span class="tag">${escapeHTML(tag)}</span>`).join('');
+    els.articleUnit.textContent = article.unitLabel || unitLabel(article);
+    els.articleTags.innerHTML = displayTags(article).map(tag => `<span class="tag">${escapeHTML(tag)}</span>`).join('');
     els.articleLength.textContent = `約 ${article.minutes} 分鐘 · ${article.charCount} 字`;
     const done = progress.articles[article.id];
     els.articleDone.hidden = !done?.completed;
@@ -770,7 +984,10 @@
     els.articleBlurb.textContent = article.blurb;
 
     renderArticleBody(article);
+    renderVocab(article);
     renderKeyChars(article);
+    renderLanguageTask(article);
+    renderPrompt(article);
     renderQuiz(article);
     renderShelf(article);
 
@@ -1063,7 +1280,15 @@
     if (!window.confirm('確定要清除所有學習記錄嗎？此動作不能復原。')) return;
     progress = defaultProgress();
     progress.grade = state.grade;
+    progress.semester = state.semester;
     saveProgress();
+    try {
+      Object.keys(localStorage)
+        .filter(key => key.startsWith('zili-prompt-'))
+        .forEach(key => localStorage.removeItem(key));
+    } catch (err) { /* ignore */ }
+    if (els.promptDraft) els.promptDraft.value = '';
+    state.promptArticleId = null;
     updateProgressUI();
     renderProgressModal();
     renderHome();
@@ -1085,14 +1310,32 @@
     showToast(`已按 ${gradeLabel(state.grade)} 程度配對：〈${next.title}〉`);
   }
 
+  function setSemester(value) {
+    const semester = [0, 1, 2].includes(Number(value)) ? Number(value) : 0;
+    state.semester = semester;
+    progress.semester = semester;
+    saveProgress();
+    renderSemesterTabs();
+    const current = state.selectedArticle;
+    if (current && current.grade === state.grade && (!semester || current.semester === semester)) {
+      renderShelf(current);
+    } else {
+      const next = recommendArticle(state.grade, { semester });
+      if (next) loadArticle(next, { silent: true });
+    }
+    showToast(`已顯示${semester ? semesterLabel(semester) : '全學年'}文章`);
+  }
+
   /* ---------------------------------------------------------
      init render
      --------------------------------------------------------- */
   function init() {
+    if (![0, 1, 2].includes(Number(progress.semester))) progress.semester = 0;
+    state.semester = Number(progress.semester);
     renderGradeTabs();
 
     state.homeChar = pickHomeChar(state.grade);
-    state.homeArticle = recommendArticle(state.grade);
+    state.homeArticle = recommendArticle(state.grade, { semester: 0 });
 
     let initialChar = CHAR_MAP.get(progress.lastChar);
     if (!initialChar || initialChar.grade !== state.grade) initialChar = firstCharOfGrade(state.grade);
@@ -1103,7 +1346,9 @@
     }
 
     let initialArticle = ARTICLE_MAP.get(progress.lastArticle);
-    if (!initialArticle || initialArticle.grade !== state.grade) initialArticle = recommendArticle(state.grade);
+    if (!initialArticle || initialArticle.grade !== state.grade || (state.semester && initialArticle.semester !== state.semester)) {
+      initialArticle = recommendArticle(state.grade, { semester: state.semester });
+    }
     state.selectedArticle = initialArticle;
 
     renderHome();
@@ -1111,10 +1356,11 @@
     updatePracticePanel(state.selectedChar);
     resetDrawing();
     loadArticle(state.selectedArticle, { silent: true });
+    renderCurriculum();
     updateProgressUI();
 
     const hash = location.hash.replace('#', '');
-    setView(['home', 'write', 'read'].includes(hash) ? hash : 'home', { initial: true });
+    setView(['home', 'write', 'read', 'curriculum'].includes(hash) ? hash : 'home', { initial: true });
 
     requestAnimationFrame(() => {
       resizeCanvas();
@@ -1152,10 +1398,43 @@
       return;
     }
 
+    const semester = event.target.closest('.semester-tab');
+    if (semester) {
+      setSemester(Number(semester.dataset.semester));
+      return;
+    }
+
     const charCard = event.target.closest('.char-card');
     if (charCard) {
       selectChar(charCard.dataset.char, { scroll: true });
       speakChar(charCard.dataset.char);
+      return;
+    }
+
+    const unitArticle = event.target.closest('[data-unit-article]');
+    if (unitArticle) {
+      const article = ARTICLE_MAP.get(unitArticle.dataset.unitArticle);
+      if (article) {
+        loadArticle(article);
+        setView('read');
+      }
+      return;
+    }
+
+    const unitChar = event.target.closest('[data-unit-char]');
+    if (unitChar) {
+      const char = CHAR_MAP.get(unitChar.dataset.unitChar);
+      if (char) {
+        if (char.grade !== state.grade) setGrade(char.grade);
+        selectChar(char);
+        setView('write');
+      }
+      return;
+    }
+
+    const ltOption = event.target.closest('.lt-option');
+    if (ltOption) {
+      answerLanguageTask(Number(ltOption.dataset.ltOpt));
       return;
     }
 
@@ -1239,7 +1518,7 @@
     setView('read');
   });
   $('#home-article-shuffle')?.addEventListener('click', () => {
-    const next = otherArticle(state.grade, state.homeArticle?.id);
+    const next = recommendArticle(state.grade, { semester: 0, excludeId: state.homeArticle?.id, random: true });
     if (next) {
       state.homeArticle = next;
       renderHome();
@@ -1289,6 +1568,9 @@
     }
   });
 
+  $('#save-prompt')?.addEventListener('click', () => savePromptDraft(false));
+  els.promptDraft?.addEventListener('input', debounce(() => savePromptDraft(true), 450));
+
   $('#auto-article')?.addEventListener('click', pickAnotherArticle);
   $('#shuffle-article')?.addEventListener('click', pickAnotherArticle);
   $('#next-article')?.addEventListener('click', pickAnotherArticle);
@@ -1332,13 +1614,14 @@
 
   window.addEventListener('hashchange', () => {
     const hash = location.hash.replace('#', '');
-    if (['home', 'write', 'read'].includes(hash) && hash !== state.view) setView(hash);
+    if (['home', 'write', 'read', 'curriculum'].includes(hash) && hash !== state.view) setView(hash);
   });
 
   window.addEventListener('resize', debounce(resizeCanvas, 120));
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
+      if (state.promptArticleId) savePromptDraft(true);
       stopReading();
       if (synth) {
         try { synth.cancel(); } catch (err) { /* ignore */ }
