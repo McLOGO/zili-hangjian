@@ -24,7 +24,7 @@ python3 -m http.server 8090 --bind 127.0.0.1
 ## 功能
 
 - **生字描紅**：P1–P6 共 120 個生字（每級 20 個），每個字有筆順示範、描紅畫布、字義、例詞及文中例句。
-- **粵語讀音**：點生字、詞語或「聽粵音」按鈕，使用瀏覽器的粵語語音朗讀；文章亦可全文朗讀並逐句高亮。
+- **粵語讀音**：點生字、詞語或「聽粵音」按鈕，播放預先生成的微軟粵語神經語音；文章可全文朗讀並逐句高亮。音檔載入失敗時會自動退回瀏覽器粵語 TTS。
 - **字義解釋**：每個生字都有簡潔的兒童向解釋，閱讀文章下方亦有「本文生字」小詞典。
 - **閱讀理解**：每級 4 篇文章、共 24 篇，按年級、學期及未讀狀態自動配對；每篇 3 條選擇題，即時對答案、看解釋、計分。
 - **詞語與語文任務**：每篇 5 個詞語（附粵拼和解釋）、1 個語文小任務、1 個說寫引導，並可儲存寫作草稿。
@@ -48,7 +48,13 @@ python3 -m http.server 8090 --bind 127.0.0.1
 
 ## 語音
 
-語音使用瀏覽器內置的 `SpeechSynthesis`，優先選用 `yue-HK` / `zh-HK` 聲音。macOS 的「善怡（中文（香港））」可以直接使用；如果沒有聲音，請在系統設定安裝粵語語音，或使用 Chrome / Safari。
+網站使用預先生成的 **Microsoft 粵語神經語音（zh-HK-HiuMaanNeural）** 音檔，令讀音和朗讀更自然：
+
+- 生字：播放「例詞＋生字」，例如「學校，校。」
+- 詞語：播放詞語本身。
+- 文章：逐句播放，配合句子高亮。
+
+如果音檔未能載入，會自動退回瀏覽器內置的 `SpeechSynthesis`（優先 `yue-HK` / `zh-HK`）。音檔由 `work/generate_audio.py` 預先產生，網站運行時不需要連接語音服務。已內置 120 個生字示範、385 個例詞、196 句文章句子及 1 段開場示範。
 
 ## 課程依據與聲明
 
@@ -58,4 +64,5 @@ python3 -m http.server 8090 --bind 127.0.0.1
 
 - 粵拼資料：[Rime Cantonese](https://github.com/rime/rime-cantonese)（CC BY 4.0）
 - 筆順動畫：[Hanzi Writer](https://hanziwriter.org/)（MIT）及 [Make Me a Hanzi](https://github.com/skishore/makemeahanzi) 字形資料（Arphic Public License）
+- 粵語音檔：以 Microsoft Edge 的 zh-HK-HiuMaanNeural 語音預先生成，供本教育網站使用
 - 文章、字義、題目及網站設計：本站原創

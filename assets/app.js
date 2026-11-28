@@ -171,29 +171,96 @@
     }
   }
 
+  function isSpeakable(text) {
+    return /[\u3400-\u9fffA-Za-z0-9]/.test(String(text || ''));
+  }
+
+  function charAudioPath(char) {
+    return `assets/audio/chars/${encodeURIComponent(char)}.mp3?v=1`;
+  }
+
+  function wordAudioPath(word) {
+    return `assets/audio/words/${encodeURIComponent(word)}.mp3?v=1`;
+  }
+
+  function sentenceAudioPath(articleId, index) {
+    return `assets/audio/sentences/${articleId}-${String(index + 1).padStart(2, '0')}.mp3?v=1`;
+  }
+
+  function stopAudio() {
+    if (!state.audio) return;
+    const audio = state.audio;
+    state.audio = null;
+    audio.onended = null;
+    audio.onerror = null;
+    try {
+      audio.pause();
+      audio.currentTime = 0;
+    } catch (err) { /* ignore */ }
+  }
+
+  function playAudio(src, options = {}) {
+    if (!src || typeof Audio === 'undefined') return false;
+    stopAudio();
+    const audio = new Audio(src);
+    state.audio = audio;
+    audio.preload = 'auto';
+    if (options.rate) audio.playbackRate = options.rate;
+    audio.onended = () => {
+      if (state.audio === audio) state.audio = null;
+      if (options.onend) options.onend();
+    };
+    audio.onerror = () => {
+      if (state.audio === audio) state.audio = null;
+      if (options.onerror) options.onerror();
+    };
+    const promise = audio.play();
+    if (promise && promise.catch) {
+      promise.catch(() => {
+        if (state.audio === audio) state.audio = null;
+        if (options.onerror) options.onerror();
+      });
+    }
+    return true;
+  }
+
   function speakChar(char) {
     stopReading();
-    return speakText(char, { rate: 0.78 });
+    if (synth) {
+      try { synth.cancel(); } catch (err) { /* ignore */ }
+    }
+    const data = CHAR_MAP.get(char);
+    const fallback = data?.words?.[0] ? `${data.words[0]}，${char}。` : char;
+    if (playAudio(charAudioPath(char), {
+      onerror: () => speakText(fallback, { rate: 0.86 }),
+    })) return true;
+    return speakText(fallback, { rate: 0.86 });
   }
 
   function speakWord(word) {
     stopReading();
-    return speakText(word, { rate: 0.82 });
+    if (synth) {
+      try { synth.cancel(); } catch (err) { /* ignore */ }
+    }
+    if (playAudio(wordAudioPath(word), {
+      onerror: () => speakText(word, { rate: 0.88 }),
+    })) return true;
+    return speakText(word, { rate: 0.88 });
   }
 
   function testSpeech() {
-    refreshVoices();
-    if (!synth) {
-      showToast('此瀏覽器未能提供語音，建議使用 Chrome 或 Safari。');
-      return;
+    stopReading();
+    if (synth) {
+      try { synth.cancel(); } catch (err) { /* ignore */ }
     }
-    const hasYue = Boolean(pickVoice());
-    speakText('你好，我係字裏行間。今日想學邊個字呀？', {
-      rate: 0.82,
-      onend: () => {
-        if (!hasYue) showToast('播放完成。如聲音不像粵語，請在系統安裝「粵語（香港）」語音。');
+    if (playAudio('assets/audio/demo.mp3?v=1', {
+      onerror: () => {
+        refreshVoices();
+        speakText('你好，我係字裏行間。點一點生字，就可以聽粵語讀音。', { rate: 0.88 });
       },
-    });
+    })) return;
+    refreshVoices();
+    speakText('你好，我係字裏行間。點一點生字，就可以聽粵語讀音。', { rate: 0.88 });
   }
 
   /* ---------------------------------------------------------
@@ -226,6 +293,7 @@
     drawerSentence: '',
     strokeWriter: null,
     strokeChar: null,
+    audio: null,
   };
 
   const els = {
@@ -655,6 +723,8 @@
     els.practiceGrade.textContent = gradeLabel(char.grade);
     els.practiceUnit.textContent = `${semesterLabel(char.semester)} · 第${char.unit}單元`;
     els.practiceChar.textContent = char.char;
+    const speakButton = $('#speak-char');
+    if (speakButton) speakButton.title = `聽讀音：${char.words[0] || char.char}，${char.char}`;
     const alt = char.alt && char.alt[0]
       ? `<span class="alt-reading">另讀 ${char.alt[0].reading}（${char.alt[0].label}）</span>`
       : '';
@@ -1066,36 +1136,49 @@
   }
 
   function startReading() {
-    if (!synth) {
-      showToast('此瀏覽器未能提供語音，建議使用 Chrome 或 Safari。');
-      return;
-    }
     if (!state.sentenceTexts.length) return;
     stopReading();
-    try { synth.cancel(); } catch (err) { /* ignore */ }
+    if (synth) {
+      try { synth.cancel(); } catch (err) { /* ignore */ }
+    }
     state.reading = { index: 0, active: true };
     setReadAloud(true);
     speakSentence(0);
   }
 
-  function speakSentence(index) {
+  function highlightSentence(index) {
+    $$('.sentence.is-speaking').forEach(el => el.classList.remove('is-speaking'));
+    state.sentenceEls[index]?.classList.add('is-speaking');
+  }
+
+  function speakSentenceTTS(index) {
     if (!state.reading?.active) return;
     const texts = state.sentenceTexts;
     if (index >= texts.length) {
       stopReading(true);
       return;
     }
-    $$('.sentence.is-speaking').forEach(el => el.classList.remove('is-speaking'));
-    state.sentenceEls[index]?.classList.add('is-speaking');
+    if (!isSpeakable(texts[index])) {
+      setTimeout(() => speakSentence(index + 1), 0);
+      return;
+    }
+    if (!synth) {
+      showToast('語音檔未能播放，請重新整理再試。');
+      stopReading();
+      return;
+    }
+    highlightSentence(index);
     const utter = new SpeechSynthesisUtterance(texts[index]);
     utter.lang = 'zh-HK';
-    utter.rate = 0.88;
+    utter.rate = 0.9;
     utter.pitch = 1;
     utter.volume = 1;
     const voice = pickVoice();
     if (voice) utter.voice = voice;
     utter.onend = () => {
-      if (state.reading?.active) speakSentence(index + 1);
+      if (state.reading?.active) {
+        setTimeout(() => speakSentence(index + 1), 120);
+      }
     };
     utter.onerror = event => {
       if (event.error === 'canceled' || event.error === 'interrupted') return;
@@ -1106,11 +1189,35 @@
     try { synth.speak(utter); } catch (err) { stopReading(); }
   }
 
+  function speakSentence(index) {
+    if (!state.reading?.active) return;
+    const texts = state.sentenceTexts;
+    if (index >= texts.length) {
+      stopReading(true);
+      return;
+    }
+    if (!isSpeakable(texts[index])) {
+      setTimeout(() => speakSentence(index + 1), 0);
+      return;
+    }
+    highlightSentence(index);
+    const article = state.selectedArticle;
+    if (article && playAudio(sentenceAudioPath(article.id, index), {
+      onend: () => {
+        if (!state.reading?.active) return;
+        setTimeout(() => speakSentence(index + 1), 140);
+      },
+      onerror: () => speakSentenceTTS(index),
+    })) return;
+    speakSentenceTTS(index);
+  }
+
   function stopReading(completed = false) {
     if (state.reading) state.reading.active = false;
     if (synth) {
       try { synth.cancel(); } catch (err) { /* ignore */ }
     }
+    stopAudio();
     $$('.sentence.is-speaking').forEach(el => el.classList.remove('is-speaking'));
     state.reading = null;
     setReadAloud(false);
@@ -1137,6 +1244,8 @@
       `<button class="word-chip" type="button" data-word="${escapeHTML(word)}" title="聽詞語">${escapeHTML(word)}</button>`
     ).join('');
     els.drawerSentence.textContent = state.drawerSentence ? `「${state.drawerSentence}」` : '—';
+    const drawerSpeak = $('#drawer-speak');
+    if (drawerSpeak) drawerSpeak.title = `聽讀音：${data.words[0] || data.char}，${data.char}`;
 
     els.drawer.classList.add('is-open');
     els.drawer.setAttribute('aria-hidden', 'false');

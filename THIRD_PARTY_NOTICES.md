@@ -25,6 +25,12 @@ This project includes or uses the following third-party resources.
 - License: CC BY 4.0
 - Attribution: Rime Cantonese contributors
 
+## Cantonese audio files
+
+- Generated with Microsoft's `zh-HK-HiuMaanNeural` Cantonese neural voice via the `edge-tts` tool.
+- The MP3 files under `assets/audio/` are included as static learning materials for this educational project.
+- The website falls back to the browser's `SpeechSynthesis` API if an audio file cannot be loaded.
+
 ## Website content
 
 The articles, character explanations, comprehension questions, and the design of this website are original content created for this project, unless otherwise stated.

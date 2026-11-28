@@ -7,7 +7,9 @@ window.SITE_DATA = {
     "unitCount": 24,
     "gradeCount": 6,
     "version": "2.0",
-    "curriculum": "參照澳門《小學教育階段中文基本學力要求》六個範疇，按 P1–P6 編排 24 個學習單元。"
+    "curriculum": "參照澳門《小學教育階段中文基本學力要求》六個範疇，按 P1–P6 編排 24 個學習單元。",
+    "audioVoice": "zh-HK-HiuMaanNeural",
+    "audioNote": "粵語音檔以微軟粵語神經語音預先生成；載入失敗時退回瀏覽器粵語 TTS。"
   },
   "domains": [
     {
