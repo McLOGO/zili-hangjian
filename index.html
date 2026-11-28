@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fbf7ef">
-  <meta name="description" content="字裏行間：小學中文學習站，提供生字描紅、粵語讀音、字義解釋，以及按年級自動配對的閱讀理解文章。">
+  <meta name="description" content="字裏行間：澳門小學 P1–P6 中文學習站，提供 120 個生字描紅、自然粵語讀音、24 篇閱讀理解、8 首古詩，以及默寫、詞語練習和背誦功能。">
   <title>字裏行間 · 澳門小學中文學習站</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23b23a34'/%3E%3Ctext x='32' y='45' font-size='40' text-anchor='middle' fill='white' font-family='serif'%3E%E5%AD%97%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="assets/styles.css">
@@ -24,7 +24,7 @@
         <a class="nav-link" href="#curriculum" data-nav="curriculum">課程</a>
         <a class="nav-link" href="#write" data-nav="write">生字描紅</a>
         <a class="nav-link" href="#read" data-nav="read">閱讀理解</a>
-        <button class="nav-link nav-button" type="button" data-open="progress">學習記錄</button>
+        <a class="nav-link" href="#study" data-nav="study">我的學習</a>
       </nav>
 
       <div class="topbar-right">
@@ -165,6 +165,15 @@
           <button class="btn btn-primary btn-small" type="button" data-go="curriculum">睇課程總覽</button>
         </div>
 
+        <div class="home-study-band">
+          <div>
+            <span class="eyebrow">我的學習</span>
+            <h3>默寫 · 詞語練習 · 背誦古詩</h3>
+            <p>為 P2 / P4 儲存自己的教材，練習默寫和背誦；教材只保存在這部裝置。</p>
+          </div>
+          <a class="btn btn-primary btn-small" href="#study" data-nav="study">入我的學習</a>
+        </div>
+
         <div class="stats-strip">
           <div class="stat"><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><div><strong id="stat-chars">0</strong><small>已練生字</small></div></div>
           <div class="stat"><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v14H4z"/><path d="M13 5h7v14h-7z"/></svg></span><div><strong id="stat-articles">0</strong><small>完成文章</small></div></div>
@@ -202,6 +211,186 @@
             <p>本站按六個學習範疇及第一／第二學習階段的精神設計，並非官方教材；實際教學以學校課程為準。文章、題目和字義均為原創。</p>
           </div>
           <ul id="curriculum-source-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= STUDY ================= -->
+    <section id="view-study" class="view" aria-labelledby="study-title">
+      <div class="wrap">
+        <div class="page-head study-head">
+          <div>
+            <span class="eyebrow">我的學習</span>
+            <h1 id="study-title">哥哥、弟弟的專屬練習。</h1>
+            <p>把練習紙、生字和古詩整理成自己的教材；默寫、詞語練習和背誦都在這裏。教材只保存在這部裝置。</p>
+          </div>
+          <div class="profile-switch" id="profile-switch">
+            <span class="profile-label">學習檔案</span>
+            <button class="profile-btn is-active" type="button" data-profile="p2">P2 弟弟</button>
+            <button class="profile-btn" type="button" data-profile="p4">P4 哥哥</button>
+          </div>
+        </div>
+
+        <div class="study-toolbar">
+          <div class="study-tabs" id="study-tabs" role="tablist" aria-label="學習模式">
+            <button class="study-tab is-active" type="button" data-study-tab="library">我的教材</button>
+            <button class="study-tab" type="button" data-study-tab="dictation">默寫</button>
+            <button class="study-tab" type="button" data-study-tab="practice">詞語練習</button>
+            <button class="study-tab" type="button" data-study-tab="recite">背誦古詩</button>
+          </div>
+          <button class="btn btn-quiet btn-small" type="button" data-open="progress">學習記錄</button>
+        </div>
+
+        <div class="study-panel is-active" id="study-panel-library">
+          <div class="library-grid">
+            <section class="library-card">
+              <div class="library-card-head">
+                <div><span class="card-kicker">生字 / 詞語</span><h2>加入詞語</h2></div>
+                <span class="library-count" id="study-word-count">0 個</span>
+              </div>
+              <p class="library-hint">每行一個。可選格式：「詞語 | 粵拼 | 解釋」。例如：珍惜 | zan1 sik1 | 愛惜，不浪費。</p>
+              <form id="word-import-form">
+                <textarea id="word-import-text" rows="5" placeholder="珍惜&#10;或 珍惜 | zan1 sik1 | 愛惜，不浪費"></textarea>
+                <div class="import-actions">
+                  <label class="file-btn">匯入 .txt / .csv<input type="file" id="word-file" accept=".txt,.csv,text/plain,text/csv"></label>
+                  <button class="btn btn-primary btn-small" type="submit">加入教材</button>
+                  <span class="import-status" id="word-import-status"></span>
+                </div>
+              </form>
+              <div class="library-list" id="study-word-list"></div>
+              <p class="privacy-note">只保存在這部裝置的瀏覽器，不會上載到公開網站。自訂詞語會先用瀏覽器語音；想用自然的粵語神經語音，可把教材交給我生成音檔。</p>
+            </section>
+
+            <section class="library-card">
+              <div class="library-card-head">
+                <div><span class="card-kicker">古詩</span><h2>加入古詩</h2></div>
+                <span class="library-count" id="study-poem-count">0 首</span>
+              </div>
+              <form id="poem-import-form">
+                <div class="poem-form-row">
+                  <input id="poem-form-title" placeholder="詩題" required>
+                  <input id="poem-form-author" placeholder="作者">
+                </div>
+                <div class="poem-form-row">
+                  <input id="poem-form-dynasty" placeholder="朝代">
+                </div>
+                <textarea id="poem-form-lines" rows="5" placeholder="每行一句，例如：&#10;春眠不覺曉，&#10;處處聞啼鳥。"></textarea>
+                <div class="import-actions">
+                  <label class="file-btn">匯入 .txt<input type="file" id="poem-file" accept=".txt,text/plain"></label>
+                  <button class="btn btn-primary btn-small" type="submit">加入古詩</button>
+                  <span class="import-status" id="poem-import-status"></span>
+                </div>
+              </form>
+              <div class="library-list" id="study-poem-list"></div>
+            </section>
+          </div>
+
+          <div class="study-stats" id="study-stats"></div>
+
+          <div class="study-cta-grid">
+            <button class="study-cta" type="button" data-study-go="dictation"><span>默寫</span><small>聽讀音，在田字格寫出詞語。</small></button>
+            <button class="study-cta" type="button" data-study-go="practice"><span>詞語練習</span><small>聽音選詞、看意思選詞。</small></button>
+            <button class="study-cta" type="button" data-study-go="recite"><span>背誦古詩</span><small>朗讀、隱藏詩句、逐句提示。</small></button>
+          </div>
+
+          <div class="study-note">
+            <span class="info-label">想交相片或 PDF？</span>
+            <p>可以喺對話上載練習紙、Word 或 PDF，我會幫你轉成教材。小朋友的姓名、學校等私人資料，建議只存喺本機，唔好放上公開網站。</p>
+            <div class="import-actions">
+              <label class="file-btn">匯入教材 .json<input type="file" id="library-json-file" accept=".json,application/json"></label>
+              <span class="import-status" id="library-json-status">我整理好教材後，可以給你一個 .json 檔，直接匯入這裏。</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="study-panel" id="study-panel-dictation">
+          <section class="study-mode-card">
+            <div class="mode-head">
+              <div><span class="eyebrow">默寫</span><h2>聽一聽，寫一寫。</h2><p id="dictation-source-label">使用：P2 課文詞語</p></div>
+              <div class="mode-controls">
+                <select id="dictation-source" aria-label="默寫詞語來源">
+                  <option value="auto">自動（我的詞語優先）</option>
+                  <option value="grade">本年級課文詞語</option>
+                  <option value="custom">我的詞語</option>
+                </select>
+                <button class="btn btn-primary" type="button" id="dictation-start">開始默寫</button>
+              </div>
+            </div>
+            <div class="dictation-session" id="dictation-session" hidden>
+              <div class="session-top"><span id="dictation-progress">1 / 8</span><span id="dictation-score">答對 0</span></div>
+              <div class="dictation-prompt">
+                <span class="info-label">提示</span>
+                <p id="dictation-hint">聽讀音，寫出詞語。</p>
+                <button class="btn btn-quiet btn-small" type="button" id="dictation-play">聽讀音</button>
+              </div>
+              <div class="dictation-grid-wrap">
+                <div class="dictation-grid" id="dictation-grid" style="--cells:2">
+                  <canvas id="dictation-canvas" aria-label="默寫田字格"></canvas>
+                </div>
+              </div>
+              <div class="dictation-actions">
+                <button class="btn btn-quiet btn-small" type="button" id="dictation-clear">清除</button>
+                <button class="btn btn-quiet btn-small" type="button" id="dictation-reveal">顯示答案</button>
+                <button class="btn btn-primary btn-small" type="button" id="dictation-correct" hidden>我寫對了</button>
+                <button class="btn btn-quiet btn-small" type="button" id="dictation-retry" hidden>再練一次</button>
+              </div>
+              <div class="dictation-answer" id="dictation-answer" hidden></div>
+            </div>
+            <div class="dictation-summary" id="dictation-summary" hidden></div>
+          </section>
+        </div>
+
+        <div class="study-panel" id="study-panel-practice">
+          <section class="study-mode-card">
+            <div class="mode-head">
+              <div><span class="eyebrow">詞語練習</span><h2>聽音、看義，選出正確詞語。</h2><p id="practice-source-label">使用：P2 課文詞語</p></div>
+              <div class="mode-controls">
+                <select id="practice-source" aria-label="練習詞語來源">
+                  <option value="auto">自動（我的詞語優先）</option>
+                  <option value="grade">本年級課文詞語</option>
+                  <option value="custom">我的詞語</option>
+                </select>
+                <button class="btn btn-primary" type="button" id="practice-start">開始練習</button>
+              </div>
+            </div>
+            <div class="practice-session" id="practice-session" hidden>
+              <div class="session-top"><span id="practice-progress">1 / 8</span><span id="practice-score">0 分</span></div>
+              <div class="practice-question">
+                <p id="practice-question-text">題目載入中…</p>
+                <button class="btn btn-quiet btn-small" type="button" id="practice-play">聽讀音</button>
+                <div class="practice-options" id="practice-options"></div>
+                <p class="explanation" id="practice-feedback" hidden></p>
+              </div>
+              <div class="practice-footer">
+                <button class="btn btn-primary btn-small" type="button" id="practice-next" hidden>下一題</button>
+              </div>
+            </div>
+            <div class="practice-summary" id="practice-summary" hidden></div>
+          </section>
+        </div>
+
+        <div class="study-panel" id="study-panel-recite">
+          <section class="study-mode-card">
+            <div class="mode-head">
+              <div><span class="eyebrow">背誦古詩</span><h2>讀一讀，背一背。</h2><p id="recite-source-label">P2 古詩</p></div>
+              <button class="btn btn-quiet btn-small" type="button" id="recite-back" hidden>返回詩選</button>
+            </div>
+            <div class="poem-grid" id="poem-list"></div>
+            <div class="poem-reader" id="poem-reader" hidden>
+              <div class="poem-meta"><span id="poem-dynasty"></span><span id="poem-author"></span></div>
+              <h2 id="poem-title"></h2>
+              <div class="poem-lines" id="poem-lines"></div>
+              <div class="poem-actions">
+                <button class="btn btn-primary btn-small" type="button" id="poem-play">聽全文</button>
+                <button class="btn btn-quiet btn-small" type="button" id="poem-lines-play">逐句聽</button>
+                <button class="btn btn-quiet btn-small" type="button" id="poem-recite-toggle">背誦模式</button>
+                <button class="btn btn-quiet btn-small" type="button" id="poem-show-all" hidden>顯示全部</button>
+                <button class="btn btn-quiet btn-small" type="button" id="poem-record">錄音</button>
+                <button class="btn btn-quiet btn-small" type="button" id="poem-record-play" hidden>播放錄音</button>
+              </div>
+              <p class="poem-hint" id="poem-hint">點詩句可以顯示；試背完再點。</p>
+            </div>
+          </section>
         </div>
       </div>
     </section>

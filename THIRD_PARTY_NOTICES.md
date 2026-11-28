@@ -31,6 +31,11 @@ This project includes or uses the following third-party resources.
 - The MP3 files under `assets/audio/` are included as static learning materials for this educational project.
 - The website falls back to the browser's `SpeechSynthesis` API if an audio file cannot be loaded.
 
+## Classical poems
+
+- The eight built-in poems (春曉、靜夜思、登鸛雀樓、詠鵝、望廬山瀑布、遊子吟、題西林壁、送元二使安西) are public-domain classical Chinese texts.
+- Their Cantonese audio is generated with the same Microsoft zh-HK neural voice.
+
 ## Website content
 
 The articles, character explanations, comprehension questions, and the design of this website are original content created for this project, unless otherwise stated.

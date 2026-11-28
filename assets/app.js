@@ -20,7 +20,10 @@
   const GRADE_INFO = DATA.gradeInfo || {};
   const DOMAINS = DATA.domains || [];
   const SOURCES = DATA.sources || [];
+  const POEMS = DATA.poems || [];
   const STORAGE_KEY = 'zili-progress-v1';
+  const LIBRARY_KEY = 'zili-library-v1';
+  const PROFILE_GRADES = { p2: 2, p4: 4 };
 
   const ICON_SPEAKER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
   const ICON_STOP = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>';
@@ -110,6 +113,106 @@
     updateProgressUI();
   }
 
+
+
+  /* ---------------------------------------------------------
+     personal library (localStorage only)
+     --------------------------------------------------------- */
+  function defaultLibrary() {
+    const profile = grade => ({
+      grade,
+      words: [],
+      poems: [],
+      stats: { dictation: { best: 0, total: 0 }, practice: { best: 0, total: 0 } },
+    });
+    return {
+      active: 'p2',
+      profiles: { p2: profile(2), p4: profile(4) },
+    };
+  }
+
+  function loadLibrary() {
+    try {
+      const raw = localStorage.getItem(LIBRARY_KEY);
+      if (!raw) return defaultLibrary();
+      const parsed = JSON.parse(raw);
+      const base = defaultLibrary();
+      const profiles = {};
+      ['p2', 'p4'].forEach(id => {
+        const source = parsed?.profiles?.[id] || {};
+        profiles[id] = {
+          ...base.profiles[id],
+          ...source,
+          grade: PROFILE_GRADES[id],
+          words: Array.isArray(source.words) ? source.words : [],
+          poems: Array.isArray(source.poems) ? source.poems : [],
+          stats: {
+            dictation: { ...base.profiles[id].stats.dictation, ...(source.stats?.dictation || {}) },
+            practice: { ...base.profiles[id].stats.practice, ...(source.stats?.practice || {}) },
+          },
+        };
+      });
+      return { active: parsed?.active === 'p4' ? 'p4' : 'p2', profiles };
+    } catch (err) {
+      return defaultLibrary();
+    }
+  }
+
+  let library = loadLibrary();
+  if (!['p2', 'p4'].includes(library.active)) library.active = 'p2';
+
+  function saveLibrary() {
+    try { localStorage.setItem(LIBRARY_KEY, JSON.stringify(library)); } catch (err) { /* ignore */ }
+  }
+
+  function profileId() {
+    return library.active === 'p4' ? 'p4' : 'p2';
+  }
+
+  function currentProfile() {
+    return library.profiles[profileId()];
+  }
+
+  function newId(prefix) {
+    return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  }
+
+  function gradeVocab(grade) {
+    const seen = new Set();
+    const list = [];
+    ARTICLES.filter(a => a.grade === grade).forEach(article => {
+      (article.vocab || []).forEach(item => {
+        if (!item?.word || seen.has(item.word)) return;
+        seen.add(item.word);
+        list.push({ ...item, source: 'grade' });
+      });
+    });
+    return list;
+  }
+
+  function allPoemsForProfile() {
+    const grade = currentProfile().grade;
+    const builtIn = POEMS.filter(poem => poem.grade === grade).map(poem => ({ ...poem, custom: false }));
+    const custom = currentProfile().poems.map(poem => ({ ...poem, custom: true, grade }));
+    return [...builtIn, ...custom];
+  }
+
+  function profileWordPool(source) {
+    const custom = currentProfile().words.map(item => ({ ...item, source: 'custom' }));
+    const grade = gradeVocab(currentProfile().grade).map(item => ({ ...item, source: 'grade' }));
+    if (source === 'custom') return custom;
+    if (source === 'grade') return grade;
+    return custom.length ? [...custom, ...grade.filter(item => !custom.some(c => c.word === item.word))] : grade;
+  }
+
+  function practicePool(source) {
+    const custom = currentProfile().words.map(item => ({ ...item, source: 'custom' }));
+    const grade = gradeVocab(currentProfile().grade).map(item => ({ ...item, source: 'grade' }));
+    if (source === 'custom') return custom;
+    if (source === 'grade') return grade;
+    return [...custom, ...grade.filter(item => !custom.some(c => c.word === item.word))];
+  }
+
   /* ---------------------------------------------------------
      speech
      --------------------------------------------------------- */
@@ -187,6 +290,14 @@
     return `assets/audio/sentences/${articleId}-${String(index + 1).padStart(2, '0')}.mp3?v=1`;
   }
 
+  function poemAudioPath(poemId) {
+    return `assets/audio/poems/${encodeURIComponent(poemId)}.mp3?v=1`;
+  }
+
+  function poemLineAudioPath(poemId, index) {
+    return `assets/audio/poems/${encodeURIComponent(poemId)}-${String(index + 1).padStart(2, '0')}.mp3?v=1`;
+  }
+
   function stopAudio() {
     if (!state.audio) return;
     const audio = state.audio;
@@ -237,11 +348,12 @@
     return speakText(fallback, { rate: 0.86 });
   }
 
-  function speakWord(word) {
+  function speakWord(word, options = {}) {
     stopReading();
     if (synth) {
       try { synth.cancel(); } catch (err) { /* ignore */ }
     }
+    if (options.custom) return speakText(word, { rate: 0.9 });
     if (playAudio(wordAudioPath(word), {
       onerror: () => speakText(word, { rate: 0.88 }),
     })) return true;
@@ -294,6 +406,11 @@
     strokeWriter: null,
     strokeChar: null,
     audio: null,
+    profileId: library.active,
+    studyTab: 'library',
+    dictation: { items: [], index: 0, correct: 0, revealed: false, strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1 },
+    practice: { questions: [], index: 0, score: 0, answered: false },
+    recite: { poem: null, hidden: false, revealed: new Set(), lineIndex: -1, recorder: null, stream: null, recordUrl: '' },
   };
 
   const els = {
@@ -380,6 +497,70 @@
     progressCharList: $('#progress-char-list'),
     progressArticleList: $('#progress-article-list'),
     toast: $('#toast'),
+    profileSwitch: $('#profile-switch'),
+    studyTabs: $('#study-tabs'),
+    studyPanels: $$('.study-panel'),
+    wordImportForm: $('#word-import-form'),
+    wordImportText: $('#word-import-text'),
+    wordFile: $('#word-file'),
+    wordImportStatus: $('#word-import-status'),
+    studyWordCount: $('#study-word-count'),
+    studyWordList: $('#study-word-list'),
+    poemImportForm: $('#poem-import-form'),
+    poemTitleInput: $('#poem-form-title'),
+    poemAuthorInput: $('#poem-form-author'),
+    poemDynastyInput: $('#poem-form-dynasty'),
+    poemTitle: $('#poem-title'),
+    poemAuthor: $('#poem-author'),
+    poemDynasty: $('#poem-dynasty'),
+    poemLinesInput: $('#poem-form-lines'),
+    poemLines: $('#poem-lines'),
+    poemFile: $('#poem-file'),
+    poemImportStatus: $('#poem-import-status'),
+    studyPoemCount: $('#study-poem-count'),
+    studyPoemList: $('#study-poem-list'),
+    studyStats: $('#study-stats'),
+    libraryJsonFile: $('#library-json-file'),
+    libraryJsonStatus: $('#library-json-status'),
+    dictationSource: $('#dictation-source'),
+    dictationStart: $('#dictation-start'),
+    dictationSession: $('#dictation-session'),
+    dictationProgress: $('#dictation-progress'),
+    dictationScore: $('#dictation-score'),
+    dictationHint: $('#dictation-hint'),
+    dictationPlay: $('#dictation-play'),
+    dictationGrid: $('#dictation-grid'),
+    dictationCanvas: $('#dictation-canvas'),
+    dictationClear: $('#dictation-clear'),
+    dictationReveal: $('#dictation-reveal'),
+    dictationCorrect: $('#dictation-correct'),
+    dictationRetry: $('#dictation-retry'),
+    dictationAnswer: $('#dictation-answer'),
+    dictationSummary: $('#dictation-summary'),
+    dictationSourceLabel: $('#dictation-source-label'),
+    practiceSource: $('#practice-source'),
+    practiceStart: $('#practice-start'),
+    practiceSession: $('#practice-session'),
+    practiceProgress: $('#practice-progress'),
+    practiceScore: $('#practice-score'),
+    practiceQuestionText: $('#practice-question-text'),
+    practicePlay: $('#practice-play'),
+    practiceOptions: $('#practice-options'),
+    practiceFeedback: $('#practice-feedback'),
+    practiceNext: $('#practice-next'),
+    practiceSummary: $('#practice-summary'),
+    practiceSourceLabel: $('#practice-source-label'),
+    reciteBack: $('#recite-back'),
+    reciteSourceLabel: $('#recite-source-label'),
+    poemList: $('#poem-list'),
+    poemReader: $('#poem-reader'),
+    poemPlay: $('#poem-play'),
+    poemLinesPlay: $('#poem-lines-play'),
+    poemReciteToggle: $('#poem-recite-toggle'),
+    poemShowAll: $('#poem-show-all'),
+    poemRecord: $('#poem-record'),
+    poemRecordPlay: $('#poem-record-play'),
+    poemHint: $('#poem-hint'),
   };
 
   /* ---------------------------------------------------------
@@ -478,9 +659,13 @@
      view routing
      --------------------------------------------------------- */
   function setView(name, options = {}) {
-    if (!['home', 'write', 'read', 'curriculum'].includes(name)) name = 'home';
+    if (!['home', 'write', 'read', 'curriculum', 'study'].includes(name)) name = 'home';
     if (name !== 'read' && state.promptArticleId) savePromptDraft(true);
     if (name !== 'read') stopReading();
+    if (name !== 'study') {
+      stopPoemAudio();
+      if (state.recite?.recorder) resetPoemRecording();
+    }
     state.view = name;
     els.views.forEach(view => view.classList.toggle('is-active', view.id === `view-${name}`));
     els.navLinks.forEach(link => link.classList.toggle('is-active', link.dataset.nav === name));
@@ -500,6 +685,9 @@
     }
     if (name === 'curriculum') {
       renderCurriculum();
+    }
+    if (name === 'study') {
+      renderStudy();
     }
     if (!options.initial) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -548,6 +736,849 @@
     loadArticle(state.selectedArticle, { silent: true });
     renderCurriculum();
     updateProgressUI();
+  }
+
+  /* ---------------------------------------------------------
+     my learning: profile, library, imports
+     --------------------------------------------------------- */
+  function setProfile(id) {
+    if (!['p2', 'p4'].includes(id)) return;
+    library.active = id;
+    state.profileId = id;
+    saveLibrary();
+    stopPoemAudio();
+    if (state.recite?.poem) closePoem();
+    resetPoemRecording();
+    state.dictation = { items: [], index: 0, correct: 0, revealed: false, strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1 };
+    state.practice = { questions: [], index: 0, score: 0, answered: false };
+    if (els.dictationSession) els.dictationSession.hidden = true;
+    if (els.dictationSummary) els.dictationSummary.hidden = true;
+    if (els.practiceSession) els.practiceSession.hidden = true;
+    if (els.practiceSummary) els.practiceSummary.hidden = true;
+    if (els.dictationSource) els.dictationSource.value = 'auto';
+    if (els.practiceSource) els.practiceSource.value = 'auto';
+    const grade = library.profiles[id].grade;
+    if (state.grade !== grade) {
+      setGrade(grade);
+    }
+    renderStudy();
+  }
+
+  function setStudyTab(tab) {
+    if (!['library', 'dictation', 'practice', 'recite'].includes(tab)) return;
+    if (tab !== 'recite') {
+      stopPoemAudio();
+      if (state.recite?.recorder) resetPoemRecording();
+    }
+    state.studyTab = tab;
+    if (els.studyTabs) {
+      $$('.study-tab', els.studyTabs).forEach(button => {
+        button.classList.toggle('is-active', button.dataset.studyTab === tab);
+      });
+    }
+    $$('.study-panel').forEach(panel => {
+      panel.classList.toggle('is-active', panel.id === `study-panel-${tab}`);
+    });
+    if (tab === 'library') renderLibrary();
+    if (tab === 'recite') renderPoemLibrary();
+    if (tab === 'dictation') {
+      updateStudySourceLabels();
+      requestAnimationFrame(resizeDictationCanvas);
+    }
+    if (tab === 'practice') updateStudySourceLabels();
+  }
+
+  function renderStudy() {
+    if (!currentProfile()) return;
+    state.profileId = library.active;
+    $$('.profile-btn').forEach(button => {
+      button.classList.toggle('is-active', button.dataset.profile === library.active);
+    });
+    renderLibrary();
+    renderPoemLibrary();
+    updateStudySourceLabels();
+    setStudyTab(state.studyTab || 'library');
+  }
+
+  function updateStudySourceLabels() {
+    const profile = currentProfile();
+    const customCount = profile.words.length;
+    const gradeCount = gradeVocab(profile.grade).length;
+    const dictationSource = els.dictationSource?.value || 'auto';
+    const practiceSource = els.practiceSource?.value || 'auto';
+    if (els.dictationSourceLabel) {
+      els.dictationSourceLabel.textContent = dictationSource === 'custom'
+        ? `使用：我的詞語（${customCount} 個）`
+        : dictationSource === 'grade'
+          ? `使用：P${profile.grade} 課文詞語（${gradeCount} 個）`
+          : customCount
+            ? `使用：我的詞語（${customCount} 個，優先）`
+            : `使用：P${profile.grade} 課文詞語（${gradeCount} 個）`;
+    }
+    if (els.practiceSourceLabel) {
+      els.practiceSourceLabel.textContent = practiceSource === 'custom'
+        ? `使用：我的詞語（${customCount} 個）`
+        : practiceSource === 'grade'
+          ? `使用：P${profile.grade} 課文詞語（${gradeCount} 個）`
+          : customCount
+            ? `使用：我的詞語 + P${profile.grade} 課文詞語`
+            : `使用：P${profile.grade} 課文詞語（${gradeCount} 個）`;
+    }
+    if (els.reciteSourceLabel) {
+      els.reciteSourceLabel.textContent = `P${profile.grade} 古詩 · ${allPoemsForProfile().length} 首`;
+    }
+  }
+
+  function renderLibrary() {
+    const profile = currentProfile();
+    if (!profile) return;
+    if (els.studyWordCount) els.studyWordCount.textContent = `${profile.words.length} 個`;
+    if (els.studyPoemCount) els.studyPoemCount.textContent = `${profile.poems.length} 首`;
+
+    if (els.studyWordList) {
+      els.studyWordList.innerHTML = profile.words.length
+        ? profile.words.map(item => `<span class="library-chip">
+            ${escapeHTML(item.word)}
+            ${item.jyutping ? `<small>${escapeHTML(item.jyutping)}</small>` : ''}
+            <button class="chip-delete" type="button" data-delete-word="${item.id}" aria-label="刪除${escapeHTML(item.word)}">×</button>
+          </span>`).join('')
+        : '<p class="library-empty">還未加入詞語。可貼上或匯入 .txt / .csv；加入後默寫和詞語練習會優先使用。</p>';
+    }
+
+    if (els.studyPoemList) {
+      els.studyPoemList.innerHTML = profile.poems.length
+        ? profile.poems.map(poem => `<span class="library-chip">
+            ${escapeHTML(poem.title)}
+            <small>${escapeHTML(poem.author || '')}</small>
+            <button class="chip-delete" type="button" data-delete-poem="${poem.id}" aria-label="刪除${escapeHTML(poem.title)}">×</button>
+          </span>`).join('')
+        : '<p class="library-empty">還未加入古詩。可貼上或匯入 .txt；加入後可在「背誦古詩」練習。</p>';
+    }
+
+    renderStudyStats();
+  }
+
+  function renderStudyStats() {
+    if (!els.studyStats) return;
+    const profile = currentProfile();
+    const d = profile.stats?.dictation || { best: 0, total: 0 };
+    const p = profile.stats?.practice || { best: 0, total: 0 };
+    els.studyStats.innerHTML = `
+      <span class="study-stat"><strong>${profile.words.length}</strong> 個我的詞語</span>
+      <span class="study-stat"><strong>${profile.poems.length}</strong> 首我的古詩</span>
+      <span class="study-stat"><strong>${d.best || 0}/${d.total || 0}</strong> 默寫最佳</span>
+      <span class="study-stat"><strong>${p.best || 0}/${p.total || 0}</strong> 練習最佳</span>
+    `;
+  }
+
+  function parseWordLines(text) {
+    const items = [];
+    String(text).split(/\r?\n/).forEach(line => {
+      const raw = line.trim();
+      if (!raw || raw.startsWith('#')) return;
+      const parts = raw.split(/\s*[|\t]\s*/).map(part => part.trim());
+      const word = parts[0].replace(/^[0-9０-９]+[.、．)]\s*/, '').replace(/^[•·]\s*/, '').trim();
+      if (!word || word.length > 12) return;
+      let jyutping = '';
+      let meaning = '';
+      if (parts.length >= 3) {
+        jyutping = parts[1];
+        meaning = parts.slice(2).join(' | ');
+      } else if (parts.length === 2) {
+        if (/^[a-z]+[1-6](\s+[a-z]+[1-6])*$/i.test(parts[1])) jyutping = parts[1];
+        else meaning = parts[1];
+      }
+      items.push({ id: newId('w'), word, jyutping, meaning });
+    });
+    return items;
+  }
+
+  function importWords() {
+    const profile = currentProfile();
+    const incoming = parseWordLines(els.wordImportText?.value || '');
+    if (!incoming.length) {
+      if (els.wordImportStatus) els.wordImportStatus.textContent = '未找到可加入的詞語。';
+      showToast('請每行輸入一個詞語。');
+      return;
+    }
+    const existing = new Set(profile.words.map(item => item.word));
+    const fresh = incoming.filter(item => !existing.has(item.word));
+    profile.words = [...profile.words, ...fresh].slice(0, 200);
+    saveLibrary();
+    if (els.wordImportText) els.wordImportText.value = '';
+    if (els.wordImportStatus) els.wordImportStatus.textContent = `已加入 ${fresh.length} 個詞語。`;
+    renderLibrary();
+    updateStudySourceLabels();
+    showToast(fresh.length ? `已加入 ${fresh.length} 個詞語。` : '這些詞語已經存在。');
+  }
+
+  function importPoem() {
+    const profile = currentProfile();
+    const title = (els.poemTitleInput?.value || '').trim();
+    const author = (els.poemAuthorInput?.value || '').trim();
+    const dynasty = (els.poemDynastyInput?.value || '').trim();
+    const lines = String(els.poemLinesInput?.value || '')
+      .split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    if (!title || !lines.length) {
+      if (els.poemImportStatus) els.poemImportStatus.textContent = '請填詩題和詩句。';
+      showToast('請填詩題和至少一句詩。');
+      return;
+    }
+    const poem = {
+      id: newId('poem'), title, author, dynasty, lines, grade: profile.grade,
+      tags: ['自訂'], custom: true, createdAt: Date.now(),
+    };
+    profile.poems.push(poem);
+    saveLibrary();
+    if (els.poemImportForm) els.poemImportForm.reset();
+    if (els.poemImportStatus) els.poemImportStatus.textContent = '已加入古詩。';
+    renderLibrary();
+    renderPoemLibrary();
+    updateStudySourceLabels();
+    showToast(`已加入〈${title}〉。`);
+  }
+
+  function removeWord(id) {
+    const profile = currentProfile();
+    profile.words = profile.words.filter(item => item.id !== id);
+    saveLibrary();
+    renderLibrary();
+    updateStudySourceLabels();
+  }
+
+  function removePoem(id) {
+    const profile = currentProfile();
+    profile.poems = profile.poems.filter(item => item.id !== id);
+    if (state.recite?.poem?.id === id) closePoem();
+    saveLibrary();
+    renderLibrary();
+    renderPoemLibrary();
+    updateStudySourceLabels();
+  }
+
+  function readFileIntoTextarea(file, target, statusEl) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (target) target.value = String(reader.result || '');
+      if (statusEl) statusEl.textContent = '已讀取檔案，請按「加入」。';
+    };
+    reader.onerror = () => showToast('讀取檔案失敗。');
+    reader.readAsText(file, 'utf-8');
+  }
+
+  function importLibraryJson(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(String(reader.result || '{}'));
+        const profile = currentProfile();
+        const existingWords = new Set(profile.words.map(item => item.word));
+        const words = (Array.isArray(data.words) ? data.words : [])
+          .map(item => typeof item === 'string' ? { word: item } : item)
+          .filter(item => item?.word && !existingWords.has(item.word))
+          .map(item => ({
+            id: newId('w'),
+            word: String(item.word).trim(),
+            jyutping: String(item.jyutping || '').trim(),
+            meaning: String(item.meaning || '').trim(),
+          }))
+          .filter(item => item.word && item.word.length <= 12);
+        const existingTitles = new Set(profile.poems.map(item => item.title));
+        const poems = (Array.isArray(data.poems) ? data.poems : [])
+          .filter(item => item?.title && Array.isArray(item.lines) && item.lines.length)
+          .filter(item => !existingTitles.has(String(item.title).trim()))
+          .map(item => ({
+            id: newId('poem'),
+            title: String(item.title).trim(),
+            author: String(item.author || '').trim(),
+            dynasty: String(item.dynasty || '').trim(),
+            lines: item.lines.map(line => String(line).trim()).filter(Boolean),
+            grade: profile.grade,
+            tags: ['自訂'],
+            custom: true,
+            createdAt: Date.now(),
+          }))
+          .filter(item => item.lines.length);
+        profile.words = [...profile.words, ...words].slice(0, 200);
+        profile.poems = [...profile.poems, ...poems];
+        saveLibrary();
+        renderLibrary();
+        renderPoemLibrary();
+        updateStudySourceLabels();
+        if (els.libraryJsonStatus) els.libraryJsonStatus.textContent = `已匯入 ${words.length} 個詞語、${poems.length} 首古詩。`;
+        showToast(`已匯入 ${words.length} 個詞語、${poems.length} 首古詩。`);
+      } catch (err) {
+        if (els.libraryJsonStatus) els.libraryJsonStatus.textContent = 'JSON 格式不正確，請檢查檔案。';
+        showToast('匯入失敗，請檢查 JSON 檔案。');
+      }
+    };
+    reader.onerror = () => showToast('讀取檔案失敗。');
+    reader.readAsText(file, 'utf-8');
+  }
+
+  /* ---------------------------------------------------------
+     dictation
+     --------------------------------------------------------- */
+  function shuffleArray(list) {
+    const copy = list.slice();
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  function dictationPool(source) {
+    const profile = currentProfile();
+    const custom = profile.words.map(item => ({ ...item, source: 'custom' }));
+    const grade = gradeVocab(profile.grade).map(item => ({ ...item, source: 'grade' }));
+    if (source === 'custom') return custom;
+    if (source === 'grade') return grade;
+    return custom.length ? custom : grade;
+  }
+
+  function startDictation() {
+    const source = els.dictationSource?.value || 'auto';
+    const pool = dictationPool(source).filter(item => Array.from(item.word).length <= 6);
+    if (!pool.length) {
+      showToast(source === 'custom' ? '請先在「我的教材」加入詞語。' : '暫未有默寫詞語。');
+      return;
+    }
+    const items = shuffleArray(pool).slice(0, Math.min(8, pool.length));
+    state.dictation = { items, index: 0, correct: 0, revealed: false, strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1 };
+    if (els.dictationSummary) els.dictationSummary.hidden = true;
+    if (els.dictationSession) els.dictationSession.hidden = false;
+    renderDictationItem();
+  }
+
+  function renderDictationItem() {
+    const session = state.dictation;
+    if (!session?.items?.length) return;
+    if (session.index >= session.items.length) {
+      finishDictation();
+      return;
+    }
+    const item = session.items[session.index];
+    session.revealed = false;
+    session.strokes = [];
+    session.currentStroke = null;
+    if (els.dictationProgress) els.dictationProgress.textContent = `${session.index + 1} / ${session.items.length}`;
+    if (els.dictationScore) els.dictationScore.textContent = `答對 ${session.correct}`;
+    if (els.dictationHint) els.dictationHint.textContent = item.meaning || '聽讀音，寫出這個詞語。';
+    if (els.dictationAnswer) {
+      els.dictationAnswer.hidden = true;
+      els.dictationAnswer.innerHTML = '';
+    }
+    if (els.dictationCorrect) els.dictationCorrect.hidden = true;
+    if (els.dictationRetry) els.dictationRetry.hidden = true;
+    if (els.dictationReveal) els.dictationReveal.hidden = false;
+
+    const chars = Array.from(item.word);
+    if (els.dictationGrid) {
+      els.dictationGrid.style.setProperty('--cells', Math.max(1, Math.min(chars.length, 6)));
+      els.dictationGrid.innerHTML = '';
+      for (let i = 0; i < Math.min(chars.length, 6); i += 1) {
+        const cell = document.createElement('div');
+        cell.className = 'dictation-cell';
+        els.dictationGrid.appendChild(cell);
+      }
+      if (els.dictationCanvas) els.dictationGrid.appendChild(els.dictationCanvas);
+    }
+    requestAnimationFrame(resizeDictationCanvas);
+  }
+
+  function resizeDictationCanvas() {
+    const canvas = els.dictationCanvas;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    state.dictation.canvasW = rect.width;
+    state.dictation.canvasH = rect.height;
+    state.dictation.canvasDpr = dpr;
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    drawDictationStrokes();
+  }
+
+  function drawDictationStrokes() {
+    const canvas = els.dictationCanvas;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const d = state.dictation;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(d.canvasDpr, 0, 0, d.canvasDpr, 0, 0);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const w = d.canvasW;
+    const h = d.canvasH;
+    d.strokes.forEach(stroke => {
+      if (!stroke.points?.length) return;
+      ctx.beginPath();
+      ctx.strokeStyle = stroke.color;
+      ctx.lineWidth = stroke.size;
+      if (stroke.points.length === 1) {
+        const p = stroke.points[0];
+        ctx.arc(p.x * w, p.y * h, stroke.size / 2, 0, Math.PI * 2);
+        ctx.fillStyle = stroke.color;
+        ctx.fill();
+        return;
+      }
+      stroke.points.forEach((point, index) => {
+        const x = point.x * w;
+        const y = point.y * h;
+        if (index === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    });
+  }
+
+  function dictationPoint(event) {
+    const canvas = els.dictationCanvas;
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)),
+      y: Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height)),
+    };
+  }
+
+  function clearDictation() {
+    state.dictation.strokes = [];
+    state.dictation.currentStroke = null;
+    drawDictationStrokes();
+  }
+
+  function revealDictation() {
+    const session = state.dictation;
+    const item = session?.items?.[session.index];
+    if (!item || session.revealed) return;
+    session.revealed = true;
+    if (els.dictationAnswer) {
+      els.dictationAnswer.hidden = false;
+      els.dictationAnswer.innerHTML = `<strong>${escapeHTML(item.word)}</strong>${item.jyutping ? `<span>${escapeHTML(item.jyutping)}</span>` : ''}`;
+    }
+    if (els.dictationReveal) els.dictationReveal.hidden = true;
+    if (els.dictationCorrect) els.dictationCorrect.hidden = false;
+    if (els.dictationRetry) els.dictationRetry.hidden = false;
+  }
+
+  function markDictation(correct) {
+    const session = state.dictation;
+    if (!session?.items?.length || session.index >= session.items.length) return;
+    if (correct) session.correct += 1;
+    session.index += 1;
+    renderDictationItem();
+  }
+
+  function retryDictation() {
+    const session = state.dictation;
+    if (!session?.items?.length) return;
+    session.revealed = false;
+    if (els.dictationAnswer) {
+      els.dictationAnswer.hidden = true;
+      els.dictationAnswer.innerHTML = '';
+    }
+    if (els.dictationCorrect) els.dictationCorrect.hidden = true;
+    if (els.dictationRetry) els.dictationRetry.hidden = true;
+    if (els.dictationReveal) els.dictationReveal.hidden = false;
+    clearDictation();
+  }
+
+  function finishDictation() {
+    const session = state.dictation;
+    const total = session?.items?.length || 0;
+    const correct = session?.correct || 0;
+    if (els.dictationSession) els.dictationSession.hidden = true;
+    if (els.dictationSummary) {
+      els.dictationSummary.hidden = false;
+      els.dictationSummary.innerHTML = `
+        <strong>默寫完成</strong>
+        <p>共 ${total} 題，答對 ${correct} 題。${correct === total ? '全部正確，非常認真！' : '再練習一次，記住容易寫錯的字。'}</p>
+        <div class="dictation-actions">
+          <button class="btn btn-primary btn-small" type="button" data-dictation-again>再默一次</button>
+          <button class="btn btn-quiet btn-small" type="button" data-dictation-back>返回教材</button>
+        </div>
+      `;
+    }
+    const profile = currentProfile();
+    const previous = profile.stats.dictation || { best: 0, total: 0 };
+    if (correct > previous.best || (correct === previous.best && total > previous.total)) {
+      profile.stats.dictation = { best: correct, total };
+    }
+    saveLibrary();
+    renderStudyStats();
+  }
+
+  /* ---------------------------------------------------------
+     word practice
+     --------------------------------------------------------- */
+  function buildPracticeQuestions(pool, count = 8) {
+    const seen = new Set();
+    const unique = [];
+    pool.forEach(item => {
+      if (!item?.word || seen.has(item.word)) return;
+      seen.add(item.word);
+      unique.push(item);
+    });
+    if (unique.length < 3) return [];
+    const shuffled = shuffleArray(unique);
+    const questions = [];
+    for (let i = 0; i < Math.min(count, Math.max(unique.length, 4)); i += 1) {
+      const target = shuffled[i % shuffled.length];
+      const distractors = shuffleArray(unique.filter(item => item.word !== target.word)).slice(0, 2);
+      if (distractors.length < 2) continue;
+      const type = target.meaning && Math.random() < 0.55 ? 'meaning' : 'audio';
+      const options = shuffleArray([target, ...distractors]);
+      questions.push({
+        target,
+        type,
+        options,
+        answer: options.findIndex(item => item.word === target.word),
+      });
+    }
+    return questions;
+  }
+
+  function startPractice() {
+    const source = els.practiceSource?.value || 'auto';
+    const pool = practicePool(source);
+    if (pool.length < 3) {
+      showToast(source === 'custom' ? '請先加入至少 3 個詞語，或改用本年級詞語。' : '暫未有足夠詞語練習。');
+      return;
+    }
+    const questions = buildPracticeQuestions(pool, 8);
+    if (!questions.length) {
+      showToast('未能生成練習，請加入更多詞語。');
+      return;
+    }
+    state.practice = { questions, index: 0, score: 0, answered: false };
+    if (els.practiceSummary) els.practiceSummary.hidden = true;
+    if (els.practiceSession) els.practiceSession.hidden = false;
+    renderPracticeQuestion();
+  }
+
+  function renderPracticeQuestion() {
+    const session = state.practice;
+    if (!session?.questions?.length) return;
+    if (session.index >= session.questions.length) {
+      finishPractice();
+      return;
+    }
+    const question = session.questions[session.index];
+    session.answered = false;
+    if (els.practiceProgress) els.practiceProgress.textContent = `${session.index + 1} / ${session.questions.length}`;
+    if (els.practiceScore) els.practiceScore.textContent = `${session.score} 分`;
+    if (els.practiceQuestionText) {
+      els.practiceQuestionText.innerHTML = question.type === 'meaning'
+        ? `哪個詞語的意思最接近？<br><span style="font-size:.72em;color:var(--muted)">「${escapeHTML(question.target.meaning)}」</span>`
+        : '聽一聽，選出正確的詞語。';
+    }
+    if (els.practicePlay) {
+      els.practicePlay.hidden = question.type !== 'audio';
+      els.practicePlay.onclick = () => speakWord(question.target.word, { custom: question.target.source === 'custom' });
+    }
+    if (els.practiceOptions) {
+      els.practiceOptions.innerHTML = question.options.map((item, index) => `
+        <button class="option" type="button" data-practice-opt="${index}">
+          <span class="opt-mark">${'ABC'[index]}</span><span>${escapeHTML(item.word)}</span>
+        </button>
+      `).join('');
+    }
+    if (els.practiceFeedback) {
+      els.practiceFeedback.hidden = true;
+      els.practiceFeedback.textContent = '';
+    }
+    if (els.practiceNext) els.practiceNext.hidden = true;
+  }
+
+  function answerPractice(index) {
+    const session = state.practice;
+    const question = session?.questions?.[session.index];
+    if (!question || session.answered) return;
+    session.answered = true;
+    if (index === question.answer) session.score += 1;
+    if (els.practiceScore) els.practiceScore.textContent = `${session.score} 分`;
+    if (els.practiceOptions) {
+      $$('.option', els.practiceOptions).forEach((button, buttonIndex) => {
+        button.disabled = true;
+        if (buttonIndex === question.answer) button.classList.add('is-correct');
+        if (buttonIndex === index && index !== question.answer) button.classList.add('is-wrong');
+      });
+    }
+    if (els.practiceFeedback) {
+      els.practiceFeedback.hidden = false;
+      els.practiceFeedback.textContent = `${index === question.answer ? '答對了！' : '再記一次：'}${question.target.word}${question.target.jyutping ? `（${question.target.jyutping}）` : ''}${question.target.meaning ? ` — ${question.target.meaning}` : ''}`;
+    }
+    if (els.practiceNext) els.practiceNext.hidden = false;
+  }
+
+  function nextPractice() {
+    const session = state.practice;
+    if (!session?.questions?.length) return;
+    session.index += 1;
+    renderPracticeQuestion();
+  }
+
+  function finishPractice() {
+    const session = state.practice;
+    const total = session?.questions?.length || 0;
+    const score = session?.score || 0;
+    if (els.practiceSession) els.practiceSession.hidden = true;
+    if (els.practiceSummary) {
+      els.practiceSummary.hidden = false;
+      els.practiceSummary.innerHTML = `
+        <strong>練習完成</strong>
+        <p>共 ${total} 題，答對 ${score} 題。${score === total ? '全部正確，詞語記得很好！' : '再練習一次，留意答錯的詞語。'}</p>
+        <div class="dictation-actions">
+          <button class="btn btn-primary btn-small" type="button" data-practice-again>再練一次</button>
+          <button class="btn btn-quiet btn-small" type="button" data-practice-back>返回教材</button>
+        </div>
+      `;
+    }
+    const profile = currentProfile();
+    const previous = profile.stats.practice || { best: 0, total: 0 };
+    if (score > previous.best || (score === previous.best && total > previous.total)) {
+      profile.stats.practice = { best: score, total };
+    }
+    saveLibrary();
+    renderStudyStats();
+  }
+
+  /* ---------------------------------------------------------
+     poem recitation
+     --------------------------------------------------------- */
+  function stopPoemAudio() {
+    stopAudio();
+    if (synth) {
+      try { synth.cancel(); } catch (err) { /* ignore */ }
+    }
+    $$('.poem-line.is-speaking').forEach(el => el.classList.remove('is-speaking'));
+    if (state.recite) state.recite.lineIndex = -1;
+  }
+
+  function poemFullText(poem) {
+    return (poem?.lines || []).join('');
+  }
+
+  function playPoemTTS(text, rate = 0.88) {
+    return speakText(text, { rate });
+  }
+
+  function playPoemFull() {
+    const poem = state.recite?.poem;
+    if (!poem) return;
+    stopPoemAudio();
+    if (!poem.custom && playAudio(poemAudioPath(poem.id), {
+      onerror: () => playPoemTTS(poemFullText(poem)),
+    })) return;
+    playPoemTTS(poemFullText(poem));
+  }
+
+  function playPoemLineAt(index) {
+    const poem = state.recite?.poem;
+    if (!poem) return;
+    const lines = poem.lines || [];
+    if (index >= lines.length) {
+      stopPoemAudio();
+      return;
+    }
+    state.recite.lineIndex = index;
+    $$('.poem-line.is-speaking').forEach(el => el.classList.remove('is-speaking'));
+    const lineEl = $(`.poem-line[data-poem-line="${index}"]`);
+    lineEl?.classList.add('is-speaking');
+
+    const speakLineTTS = () => {
+      if (!synth) {
+        showToast('語音檔未能播放，請重新整理再試。');
+        stopPoemAudio();
+        return;
+      }
+      const utter = new SpeechSynthesisUtterance(lines[index]);
+      utter.lang = 'zh-HK';
+      utter.rate = 0.84;
+      utter.pitch = 1;
+      const voice = pickVoice();
+      if (voice) utter.voice = voice;
+      utter.onend = () => {
+        if (state.recite?.lineIndex === index) setTimeout(() => playPoemLineAt(index + 1), 180);
+      };
+      utter.onerror = event => {
+        if (event.error === 'canceled' || event.error === 'interrupted') return;
+        stopPoemAudio();
+      };
+      try { synth.speak(utter); } catch (err) { stopPoemAudio(); }
+    };
+
+    if (!poem.custom && playAudio(poemLineAudioPath(poem.id, index), {
+      onend: () => {
+        if (state.recite?.lineIndex === index) setTimeout(() => playPoemLineAt(index + 1), 180);
+      },
+      onerror: speakLineTTS,
+    })) return;
+    speakLineTTS();
+  }
+
+  function playPoemLines() {
+    const poem = state.recite?.poem;
+    if (!poem) return;
+    stopPoemAudio();
+    state.recite.lineIndex = 0;
+    playPoemLineAt(0);
+  }
+
+  function renderPoemLibrary() {
+    if (!els.poemList) return;
+    const poems = allPoemsForProfile();
+    if (!poems.length) {
+      els.poemList.innerHTML = '<p class="library-empty">暫未有任何古詩。可在「我的教材」加入古詩。</p>';
+      return;
+    }
+    els.poemList.innerHTML = poems.map(poem => `
+      <div class="poem-card" data-poem-card="${poem.id}" role="button" tabindex="0">
+        <div class="poem-card-meta"><span>${escapeHTML(poem.dynasty || '')}</span><span>${escapeHTML(poem.author || '')}</span></div>
+        <strong>${escapeHTML(poem.title)}</strong>
+        <small>${poem.lines.length} 句${poem.custom ? ' · 自訂' : ''}</small>
+        ${poem.custom ? `<button class="poem-delete" type="button" data-delete-library-poem="${poem.id}" aria-label="刪除${escapeHTML(poem.title)}">×</button>` : ''}
+      </div>
+    `).join('');
+  }
+
+  function openPoem(poemId) {
+    const poem = allPoemsForProfile().find(item => item.id === poemId);
+    if (!poem) return;
+    stopPoemAudio();
+    resetPoemRecording();
+    state.recite.poem = poem;
+    state.recite.hidden = false;
+    state.recite.revealed = new Set();
+    state.recite.lineIndex = -1;
+    if (els.poemList) els.poemList.hidden = true;
+    if (els.poemReader) els.poemReader.hidden = false;
+    if (els.reciteBack) els.reciteBack.hidden = false;
+    renderPoemReader();
+  }
+
+  function renderPoemReader() {
+    const poem = state.recite?.poem;
+    if (!poem) return;
+    if (els.poemTitle) els.poemTitle.textContent = poem.title;
+    if (els.poemAuthor) els.poemAuthor.textContent = poem.author || '佚名';
+    if (els.poemDynasty) els.poemDynasty.textContent = poem.dynasty || '';
+    if (els.poemLines) {
+      els.poemLines.innerHTML = poem.lines.map((line, index) => {
+        const hidden = state.recite.hidden && !state.recite.revealed.has(index);
+        const text = hidden ? `${Array.from(line)[0] || ''}……` : line;
+        return `<button class="poem-line${hidden ? ' is-hidden' : ''}" type="button" data-poem-line="${index}" aria-label="${hidden ? `顯示第 ${index + 1} 句` : `第 ${index + 1} 句`}">${escapeHTML(text)}</button>`;
+      }).join('');
+    }
+    if (els.poemReciteToggle) els.poemReciteToggle.textContent = state.recite.hidden ? '顯示詩句' : '背誦模式';
+    if (els.poemShowAll) els.poemShowAll.hidden = !state.recite.hidden;
+    if (els.poemHint) {
+      els.poemHint.textContent = state.recite.hidden
+        ? '背誦模式：點一句可以看答案；試試先背，再揭曉。'
+        : '點詩句可以聽/看；按「背誦模式」隱藏詩句。';
+    }
+  }
+
+  function togglePoemRecite() {
+    if (!state.recite?.poem) return;
+    state.recite.hidden = !state.recite.hidden;
+    state.recite.revealed = new Set();
+    stopPoemAudio();
+    renderPoemReader();
+  }
+
+  function showAllPoem() {
+    if (!state.recite?.poem) return;
+    state.recite.hidden = false;
+    state.recite.revealed = new Set();
+    renderPoemReader();
+  }
+
+  function closePoem() {
+    stopPoemAudio();
+    resetPoemRecording();
+    state.recite.poem = null;
+    if (els.poemReader) els.poemReader.hidden = true;
+    if (els.poemList) els.poemList.hidden = false;
+    if (els.reciteBack) els.reciteBack.hidden = true;
+    renderPoemLibrary();
+  }
+
+  function resetPoemRecording() {
+    const rec = state.recite;
+    if (!rec) return;
+    if (rec.recorder) {
+      rec.recorder.onstop = null;
+      if (rec.recorder.state === 'recording') {
+        try { rec.recorder.stop(); } catch (err) { /* ignore */ }
+      }
+    }
+    rec.recorder = null;
+    if (rec.stream) {
+      rec.stream.getTracks().forEach(track => track.stop());
+      rec.stream = null;
+    }
+    if (rec.recordUrl) {
+      URL.revokeObjectURL(rec.recordUrl);
+      rec.recordUrl = '';
+    }
+    if (els.poemRecord) els.poemRecord.textContent = '錄音';
+    if (els.poemRecordPlay) els.poemRecordPlay.hidden = true;
+  }
+
+  async function togglePoemRecording() {
+    const rec = state.recite;
+    if (!rec) return;
+    if (rec.recorder && rec.recorder.state === 'recording') {
+      try { rec.recorder.stop(); } catch (err) { /* ignore */ }
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      showToast('此瀏覽器未能錄音，建議使用 Chrome 或 Safari。');
+      return;
+    }
+    stopPoemAudio();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      rec.stream = stream;
+      const chunks = [];
+      const recorder = new MediaRecorder(stream);
+      rec.recorder = recorder;
+      recorder.ondataavailable = event => {
+        if (event.data && event.data.size) chunks.push(event.data);
+      };
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: chunks[0]?.type || 'audio/webm' });
+        if (rec.recordUrl) URL.revokeObjectURL(rec.recordUrl);
+        rec.recordUrl = URL.createObjectURL(blob);
+        rec.recorder = null;
+        stream.getTracks().forEach(track => track.stop());
+        rec.stream = null;
+        if (els.poemRecord) els.poemRecord.textContent = '重新錄音';
+        if (els.poemRecordPlay) els.poemRecordPlay.hidden = false;
+        showToast('錄音完成，可以播放自己的背誦。');
+      };
+      recorder.start();
+      if (els.poemRecord) els.poemRecord.textContent = '停止錄音';
+    } catch (err) {
+      showToast('未能開始錄音，請檢查麥克風權限。');
+    }
+  }
+
+  function playPoemRecording() {
+    if (!state.recite?.recordUrl) {
+      showToast('還未錄音。');
+      return;
+    }
+    playAudio(state.recite.recordUrl, {
+      onerror: () => showToast('未能播放錄音。'),
+    });
   }
 
   /* ---------------------------------------------------------
@@ -1466,10 +2497,11 @@
     resetDrawing();
     loadArticle(state.selectedArticle, { silent: true });
     renderCurriculum();
+    renderStudy();
     updateProgressUI();
 
     const hash = location.hash.replace('#', '');
-    setView(['home', 'write', 'read', 'curriculum'].includes(hash) ? hash : 'home', { initial: true });
+    setView(['home', 'write', 'read', 'curriculum', 'study'].includes(hash) ? hash : 'home', { initial: true });
 
     requestAnimationFrame(() => {
       resizeCanvas();
@@ -1711,7 +2743,170 @@
   $('#reset-progress')?.addEventListener('click', resetProgress);
   $('#sound-toggle')?.addEventListener('click', testSpeech);
 
+  /* ---------------------------------------------------------
+     my learning events
+     --------------------------------------------------------- */
+  document.addEventListener('click', event => {
+    const profile = event.target.closest('[data-profile]');
+    if (profile) {
+      setProfile(profile.dataset.profile);
+      return;
+    }
+
+    const studyTab = event.target.closest('[data-study-tab]');
+    if (studyTab) {
+      setStudyTab(studyTab.dataset.studyTab);
+      return;
+    }
+
+    const studyGo = event.target.closest('[data-study-go]');
+    if (studyGo) {
+      setStudyTab(studyGo.dataset.studyGo);
+      return;
+    }
+
+    const deleteWord = event.target.closest('[data-delete-word]');
+    if (deleteWord) {
+      event.preventDefault();
+      removeWord(deleteWord.dataset.deleteWord);
+      return;
+    }
+
+    const deletePoem = event.target.closest('[data-delete-poem]');
+    if (deletePoem) {
+      event.preventDefault();
+      removePoem(deletePoem.dataset.deletePoem);
+      return;
+    }
+
+    const deleteLibraryPoem = event.target.closest('[data-delete-library-poem]');
+    if (deleteLibraryPoem) {
+      event.preventDefault();
+      removePoem(deleteLibraryPoem.dataset.deleteLibraryPoem);
+      return;
+    }
+
+    const poemCard = event.target.closest('[data-poem-card]');
+    if (poemCard) {
+      openPoem(poemCard.dataset.poemCard);
+      return;
+    }
+
+    const poemLine = event.target.closest('[data-poem-line]');
+    if (poemLine) {
+      const index = Number(poemLine.dataset.poemLine);
+      if (state.recite?.hidden && !state.recite.revealed.has(index)) {
+        state.recite.revealed.add(index);
+        renderPoemReader();
+      } else {
+        playPoemLineAt(index);
+      }
+      return;
+    }
+
+    if (event.target.closest('[data-dictation-again]')) {
+      startDictation();
+      return;
+    }
+    if (event.target.closest('[data-dictation-back]')) {
+      if (els.dictationSummary) els.dictationSummary.hidden = true;
+      setStudyTab('library');
+      return;
+    }
+    if (event.target.closest('[data-practice-again]')) {
+      startPractice();
+      return;
+    }
+    if (event.target.closest('[data-practice-back]')) {
+      if (els.practiceSummary) els.practiceSummary.hidden = true;
+      setStudyTab('library');
+      return;
+    }
+
+    const practiceOption = event.target.closest('[data-practice-opt]');
+    if (practiceOption) {
+      answerPractice(Number(practiceOption.dataset.practiceOpt));
+      return;
+    }
+  });
+
+  els.wordImportForm?.addEventListener('submit', event => {
+    event.preventDefault();
+    importWords();
+  });
+  els.poemImportForm?.addEventListener('submit', event => {
+    event.preventDefault();
+    importPoem();
+  });
+  els.wordFile?.addEventListener('change', event => {
+    readFileIntoTextarea(event.target.files?.[0], els.wordImportText, els.wordImportStatus);
+    event.target.value = '';
+  });
+  els.poemFile?.addEventListener('change', event => {
+    readFileIntoTextarea(event.target.files?.[0], els.poemLinesInput, els.poemImportStatus);
+    event.target.value = '';
+  });
+  els.libraryJsonFile?.addEventListener('change', event => {
+    importLibraryJson(event.target.files?.[0]);
+    event.target.value = '';
+  });
+  els.dictationSource?.addEventListener('change', updateStudySourceLabels);
+  els.practiceSource?.addEventListener('change', updateStudySourceLabels);
+  els.dictationStart?.addEventListener('click', startDictation);
+  els.dictationPlay?.addEventListener('click', () => {
+    const item = state.dictation?.items?.[state.dictation.index];
+    if (item) speakWord(item.word, { custom: item.source === 'custom' });
+  });
+  els.dictationClear?.addEventListener('click', clearDictation);
+  els.dictationReveal?.addEventListener('click', revealDictation);
+  els.dictationCorrect?.addEventListener('click', () => markDictation(true));
+  els.dictationRetry?.addEventListener('click', retryDictation);
+  els.practiceStart?.addEventListener('click', startPractice);
+  els.practiceNext?.addEventListener('click', nextPractice);
+  els.poemPlay?.addEventListener('click', playPoemFull);
+  els.poemLinesPlay?.addEventListener('click', playPoemLines);
+  els.poemReciteToggle?.addEventListener('click', togglePoemRecite);
+  els.poemShowAll?.addEventListener('click', showAllPoem);
+  els.reciteBack?.addEventListener('click', closePoem);
+  els.poemRecord?.addEventListener('click', togglePoemRecording);
+  els.poemRecordPlay?.addEventListener('click', playPoemRecording);
+
+  /* dictation handwriting pad */
+  if (els.dictationCanvas) {
+    els.dictationCanvas.addEventListener('pointerdown', event => {
+      const session = state.dictation;
+      if (!session?.items?.length || session.index >= session.items.length) return;
+      event.preventDefault();
+      els.dictationCanvas.setPointerCapture?.(event.pointerId);
+      const point = dictationPoint(event);
+      session.currentStroke = { points: [point], color: '#2f2720', size: 5 };
+      session.strokes.push(session.currentStroke);
+      drawDictationStrokes();
+    });
+    els.dictationCanvas.addEventListener('pointermove', event => {
+      const session = state.dictation;
+      if (!session?.currentStroke) return;
+      event.preventDefault();
+      session.currentStroke.points.push(dictationPoint(event));
+      drawDictationStrokes();
+    });
+    const endStroke = event => {
+      if (!state.dictation?.currentStroke) return;
+      state.dictation.currentStroke = null;
+      try { els.dictationCanvas.releasePointerCapture?.(event.pointerId); } catch (err) { /* ignore */ }
+    };
+    els.dictationCanvas.addEventListener('pointerup', endStroke);
+    els.dictationCanvas.addEventListener('pointercancel', endStroke);
+    els.dictationCanvas.addEventListener('pointerleave', endStroke);
+  }
+
   document.addEventListener('keydown', event => {
+    const poemCard = event.target.closest?.('[data-poem-card]');
+    if (poemCard && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      openPoem(poemCard.dataset.poemCard);
+      return;
+    }
     if (event.key !== 'Escape') return;
     const openModals = $$('.modal').filter(modal => !modal.hidden);
     if (openModals.length) {
@@ -1723,15 +2918,17 @@
 
   window.addEventListener('hashchange', () => {
     const hash = location.hash.replace('#', '');
-    if (['home', 'write', 'read', 'curriculum'].includes(hash) && hash !== state.view) setView(hash);
+    if (['home', 'write', 'read', 'curriculum', 'study'].includes(hash) && hash !== state.view) setView(hash);
   });
 
-  window.addEventListener('resize', debounce(resizeCanvas, 120));
+  window.addEventListener('resize', debounce(() => { resizeCanvas(); resizeDictationCanvas(); }, 120));
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       if (state.promptArticleId) savePromptDraft(true);
       stopReading();
+      stopPoemAudio();
+      if (state.recite?.recorder) resetPoemRecording();
       if (synth) {
         try { synth.cancel(); } catch (err) { /* ignore */ }
       }
