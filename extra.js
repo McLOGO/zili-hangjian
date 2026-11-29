@@ -5,6 +5,7 @@
   data.articles.push(...[
   {
     "id": "p2-u4-l11",
+    "lesson": 11,
     "grade": 2,
     "semester": 2,
     "unit": 4,
@@ -258,6 +259,7 @@
   },
   {
     "id": "p2-u4-l12",
+    "lesson": 12,
     "grade": 2,
     "semester": 2,
     "unit": 4,

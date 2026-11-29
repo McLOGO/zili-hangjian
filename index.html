@@ -171,7 +171,10 @@
             <h3>默寫 · 詞語練習 · 背誦古詩</h3>
             <p>為 P2 / P4 儲存自己的教材，練習默寫和背誦；教材只保存在這部裝置。</p>
           </div>
-          <a class="btn btn-primary btn-small" href="#study" data-nav="study">入我的學習</a>
+          <div class="home-study-actions">
+            <button class="btn btn-quiet btn-small" type="button" data-study-jump="textbook">P2 第四單元課本</button>
+            <a class="btn btn-primary btn-small" href="#study" data-nav="study">入我的學習</a>
+          </div>
         </div>
 
         <div class="stats-strip">
@@ -234,6 +237,7 @@
         <div class="study-toolbar">
           <div class="study-tabs" id="study-tabs" role="tablist" aria-label="學習模式">
             <button class="study-tab is-active" type="button" data-study-tab="library">我的教材</button>
+            <button class="study-tab" type="button" data-study-tab="textbook">P2 第四單元</button>
             <button class="study-tab" type="button" data-study-tab="dictation">默寫</button>
             <button class="study-tab" type="button" data-study-tab="practice">詞語練習</button>
             <button class="study-tab" type="button" data-study-tab="recite">背誦古詩</button>
@@ -301,6 +305,12 @@
               <span class="import-status" id="library-json-status">我整理好教材後，可以給你一個 .json 檔，直接匯入這裏。</span>
             </div>
           </div>
+        </div>
+
+        <div class="study-panel" id="study-panel-textbook">
+          <section class="study-mode-card">
+            <div id="textbook-content"></div>
+          </section>
         </div>
 
         <div class="study-panel" id="study-panel-dictation">

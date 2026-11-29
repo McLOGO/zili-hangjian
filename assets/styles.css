@@ -1242,3 +1242,45 @@ body.no-scroll { overflow: hidden; }
 .poem-notes { margin-top: 8px; }
 .poem-notes p { margin: 0 0 5px; color: var(--ink-soft); font-size: 10.5px; line-height: 1.7; }
 .poem-translation { margin: 10px 0 0; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 10.5px; line-height: 1.8; }
+
+/* P2 第四單元課本 */
+.home-study-actions { display: flex; flex-wrap: wrap; gap: 8px; flex: none; }
+.textbook-intro { margin: 0 0 18px; color: var(--muted); font-size: 11px; line-height: 1.8; }
+.textbook-lesson {
+  border: 1px solid var(--line); border-radius: 18px; background: #fffdfa;
+  padding: 22px; margin-bottom: 18px;
+}
+.textbook-lesson:last-of-type { margin-bottom: 0; }
+.textbook-lesson-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; }
+.textbook-lesson-head .lesson-no { color: var(--red-dark); font-size: 10px; letter-spacing: .08em; }
+.textbook-lesson-head h2 { margin: 0; font-family: var(--font-kai); font-size: 30px; font-weight: 500; }
+.textbook-lesson-head p { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 10px; }
+.textbook-text { margin: 16px 0; padding: 14px 16px; background: var(--paper-deep); border-radius: 12px; }
+.textbook-text p { margin: 0 0 10px; font-family: var(--font-kai); font-size: 17px; line-height: 2; }
+.textbook-text p:last-child { margin-bottom: 0; }
+.textbook-vocab-head { display: flex; justify-content: space-between; align-items: center; margin: 18px 0 8px; font-size: 10px; color: var(--muted); }
+.textbook-vocab-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.textbook-word { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: #fff; }
+.textbook-word-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.textbook-word-top strong { font-size: 15px; }
+.textbook-word-top .vocab-speak { width: 22px; height: 22px; }
+.textbook-word .jyutping { display: block; margin-top: 2px; font-size: 8px; color: var(--muted); font-family: "SF Mono", Menlo, monospace; }
+.textbook-word p { margin: 4px 0 0; font-size: 9.5px; line-height: 1.6; color: var(--ink-soft); }
+.textbook-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 16px; }
+.textbook-poems { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.textbook-poems h3 { margin: 0 0 10px; font-family: var(--font-kai); font-size: 25px; font-weight: 500; }
+.textbook-poem-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.textbook-poem-list span { border: 1px solid var(--line); background: var(--paper-deep); border-radius: 999px; padding: 5px 9px; font-size: 10px; }
+.textbook-source { margin-top: 18px; color: #a99d8e; font-size: 9px; line-height: 1.7; }
+@media (max-width: 900px) {
+  .textbook-vocab-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 720px) {
+  .textbook-lesson { padding: 16px; }
+  .textbook-text p { font-size: 15px; }
+  .home-study-actions { width: 100%; }
+  .home-study-actions .btn { flex: 1; justify-content: center; }
+}
+@media (max-width: 460px) {
+  .textbook-vocab-grid { grid-template-columns: 1fr; }
+}

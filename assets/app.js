@@ -528,6 +528,7 @@
     studyPoemCount: $('#study-poem-count'),
     studyPoemList: $('#study-poem-list'),
     studyStats: $('#study-stats'),
+    textbookContent: $('#textbook-content'),
     libraryJsonFile: $('#library-json-file'),
     libraryJsonStatus: $('#library-json-status'),
     dictationSource: $('#dictation-source'),
@@ -821,7 +822,7 @@
   }
 
   function setStudyTab(tab) {
-    if (!['library', 'dictation', 'practice', 'recite'].includes(tab)) return;
+    if (!['library', 'textbook', 'dictation', 'practice', 'recite'].includes(tab)) return;
     resetPoemDictation();
     resetPoemTrace();
     resetPracticeTrace();
@@ -839,6 +840,7 @@
       panel.classList.toggle('is-active', panel.id === `study-panel-${tab}`);
     });
     if (tab === 'library') renderLibrary();
+    if (tab === 'textbook') renderTextbook();
     if (tab === 'recite') renderPoemLibrary();
     if (tab === 'dictation') {
       updateStudySourceLabels();
@@ -2211,6 +2213,75 @@
   }
 
   /* ---------------------------------------------------------
+     P2 textbook unit view
+     --------------------------------------------------------- */
+  function renderTextbook() {
+    const wrap = els.textbookContent;
+    if (!wrap) return;
+    const unit = DATA.meta?.textbookUnit;
+    const lessonIds = unit?.lessons || ['p2-u4-l11', 'p2-u4-l12'];
+    const lessons = lessonIds.map(id => ARTICLE_MAP.get(id)).filter(Boolean);
+    const poems = (DATA.poems || []).filter(poem => poem.textbook && poem.grade === 2);
+    if (!lessons.length) {
+      wrap.innerHTML = '<p class="library-empty">暫未找到第四單元課文。</p>';
+      return;
+    }
+    wrap.innerHTML = `
+      <div class="page-head" style="margin-bottom:14px">
+        <div>
+          <span class="eyebrow">P2 第四單元</span>
+          <h1 style="font-size:40px">課文 · 生字詞 · 練習</h1>
+          <p>呢兩篇係你提供嘅第四單元課文。可以喺呢度直接睇課文和全部生字詞，或者打開閱讀版聽粵語、做練習。</p>
+        </div>
+      </div>
+      ${lessons.map(lesson => `
+        <article class="textbook-lesson">
+          <div class="textbook-lesson-head">
+            <span class="lesson-no">第 ${lesson.lesson || ''} 課</span>
+            <h2>${escapeHTML(lesson.title)}</h2>
+            <p>${escapeHTML(lesson.blurb || '')}</p>
+          </div>
+          <div class="textbook-text">${lesson.paragraphs.map(p => `<p>${escapeHTML(p)}</p>`).join('')}</div>
+          <div class="textbook-vocab-head"><span>本文生字詞</span><span>${lesson.vocab.length} 個</span></div>
+          <div class="textbook-vocab-grid">
+            ${lesson.vocab.map(item => `
+              <div class="textbook-word">
+                <div class="textbook-word-top">
+                  <strong>${escapeHTML(item.word)}</strong>
+                  <button class="vocab-speak" type="button" data-word="${escapeHTML(item.word)}" title="聽粵音" aria-label="聽${escapeHTML(item.word)}的粵音">${ICON_SPEAKER}</button>
+                </div>
+                <span class="jyutping">${escapeHTML(item.jyutping || '')}</span>
+                <p>${escapeHTML(item.meaning || '')}</p>
+              </div>
+            `).join('')}
+          </div>
+          <div class="textbook-actions">
+            <button class="btn btn-primary btn-small" type="button" data-open-textbook-lesson="${lesson.id}">打開閱讀版</button>
+            <button class="btn btn-quiet btn-small" type="button" data-open-textbook-practice="${lesson.id}">做單元練習</button>
+          </div>
+        </article>
+      `).join('')}
+      <div class="textbook-poems">
+        <h3>P2 古詩 · ${poems.length} 首</h3>
+        <div class="textbook-poem-list">${poems.map(poem => `<span>${escapeHTML(poem.title)}</span>`).join('')}</div>
+        <button class="btn btn-primary btn-small" type="button" data-study-jump="recite">去背誦、默寫、描字</button>
+      </div>
+      <p class="textbook-source">教材按家長提供之 P2 第四單元課本整理；課文、詞語及練習版權屬原出版社。</p>
+    `;
+  }
+
+  function openTextbookLesson(lessonId, practice = false) {
+    const article = ARTICLE_MAP.get(lessonId);
+    if (!article) return;
+    loadArticle(article, { silent: true });
+    setView('read');
+    requestAnimationFrame(() => {
+      const target = practice ? document.querySelector('#unit-practice-card') : document.querySelector('.article-card');
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
+  /* ---------------------------------------------------------
      curriculum
      --------------------------------------------------------- */
   function renderCurriculum() {
@@ -3431,6 +3502,29 @@
      my learning events
      --------------------------------------------------------- */
   document.addEventListener('click', event => {
+    const studyJump = event.target.closest('[data-study-jump]');
+    if (studyJump) {
+      event.preventDefault();
+      setView('study');
+      setStudyTab(studyJump.dataset.studyJump);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    const openLesson = event.target.closest('[data-open-textbook-lesson]');
+    if (openLesson) {
+      event.preventDefault();
+      openTextbookLesson(openLesson.dataset.openTextbookLesson, false);
+      return;
+    }
+
+    const openPractice = event.target.closest('[data-open-textbook-practice]');
+    if (openPractice) {
+      event.preventDefault();
+      openTextbookLesson(openPractice.dataset.openTextbookPractice, true);
+      return;
+    }
+
     const profile = event.target.closest('[data-profile]');
     if (profile) {
       setProfile(profile.dataset.profile);
