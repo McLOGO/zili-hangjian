@@ -123,7 +123,7 @@
       grade,
       words: [],
       poems: [],
-      stats: { dictation: { best: 0, total: 0 }, practice: { best: 0, total: 0 } },
+      stats: { dictation: { best: 0, total: 0 }, practice: { best: 0, total: 0 }, poemDictation: { best: 0, total: 0 } },
     });
     return {
       active: 'p2',
@@ -149,6 +149,7 @@
           stats: {
             dictation: { ...base.profiles[id].stats.dictation, ...(source.stats?.dictation || {}) },
             practice: { ...base.profiles[id].stats.practice, ...(source.stats?.practice || {}) },
+            poemDictation: { ...base.profiles[id].stats.poemDictation, ...(source.stats?.poemDictation || {}) },
           },
         };
       });
@@ -411,6 +412,7 @@
     dictation: { items: [], index: 0, correct: 0, revealed: false, strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1 },
     practice: { questions: [], index: 0, score: 0, answered: false },
     recite: { poem: null, hidden: false, revealed: new Set(), lineIndex: -1, recorder: null, stream: null, recordUrl: '' },
+    poemDictation: { poem: null, lines: [], index: 0, correct: 0, revealed: false, hintShown: false, strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1 },
   };
 
   const els = {
@@ -561,6 +563,22 @@
     poemRecord: $('#poem-record'),
     poemRecordPlay: $('#poem-record-play'),
     poemHint: $('#poem-hint'),
+    poemDictate: $('#poem-dictate'),
+    poemDictation: $('#poem-dictation'),
+    poemDictationProgress: $('#poem-dictation-progress'),
+    poemDictationScore: $('#poem-dictation-score'),
+    poemDictationHint: $('#poem-dictation-hint'),
+    poemDictationPlay: $('#poem-dictation-play'),
+    poemDictationHintBtn: $('#poem-dictation-hint-btn'),
+    poemDictationGrid: $('#poem-dictation-grid'),
+    poemDictationCanvas: $('#poem-dictation-canvas'),
+    poemDictationClear: $('#poem-dictation-clear'),
+    poemDictationReveal: $('#poem-dictation-reveal'),
+    poemDictationCorrect: $('#poem-dictation-correct'),
+    poemDictationRetry: $('#poem-dictation-retry'),
+    poemDictationAnswer: $('#poem-dictation-answer'),
+    poemDictationSummary: $('#poem-dictation-summary'),
+    poemDictationBack: $('#poem-dictation-back'),
   };
 
   /* ---------------------------------------------------------
@@ -665,6 +683,7 @@
     if (name !== 'study') {
       stopPoemAudio();
       if (state.recite?.recorder) resetPoemRecording();
+      resetPoemDictation();
     }
     state.view = name;
     els.views.forEach(view => view.classList.toggle('is-active', view.id === `view-${name}`));
@@ -747,6 +766,7 @@
     state.profileId = id;
     saveLibrary();
     stopPoemAudio();
+    resetPoemDictation();
     if (state.recite?.poem) closePoem();
     resetPoemRecording();
     state.dictation = { items: [], index: 0, correct: 0, revealed: false, strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1 };
@@ -766,6 +786,7 @@
 
   function setStudyTab(tab) {
     if (!['library', 'dictation', 'practice', 'recite'].includes(tab)) return;
+    resetPoemDictation();
     if (tab !== 'recite') {
       stopPoemAudio();
       if (state.recite?.recorder) resetPoemRecording();
@@ -863,11 +884,13 @@
     const profile = currentProfile();
     const d = profile.stats?.dictation || { best: 0, total: 0 };
     const p = profile.stats?.practice || { best: 0, total: 0 };
+    const pd = profile.stats?.poemDictation || { best: 0, total: 0 };
     els.studyStats.innerHTML = `
       <span class="study-stat"><strong>${profile.words.length}</strong> 個我的詞語</span>
       <span class="study-stat"><strong>${profile.poems.length}</strong> 首我的古詩</span>
       <span class="study-stat"><strong>${d.best || 0}/${d.total || 0}</strong> 默寫最佳</span>
       <span class="study-stat"><strong>${p.best || 0}/${p.total || 0}</strong> 練習最佳</span>
+      <span class="study-stat"><strong>${pd.best || 0}/${pd.total || 0}</strong> 詩句默寫最佳</span>
     `;
   }
 
@@ -1443,6 +1466,7 @@
         <div class="poem-card-meta"><span>${escapeHTML(poem.dynasty || '')}</span><span>${escapeHTML(poem.author || '')}</span></div>
         <strong>${escapeHTML(poem.title)}</strong>
         <small>${poem.lines.length} 句${poem.custom ? ' · 自訂' : ''}</small>
+        <button class="poem-card-dictate" type="button" data-poem-dictate="${poem.id}">默寫</button>
         ${poem.custom ? `<button class="poem-delete" type="button" data-delete-library-poem="${poem.id}" aria-label="刪除${escapeHTML(poem.title)}">×</button>` : ''}
       </div>
     `).join('');
@@ -1453,6 +1477,7 @@
     if (!poem) return;
     stopPoemAudio();
     resetPoemRecording();
+    resetPoemDictation();
     state.recite.poem = poem;
     state.recite.hidden = false;
     state.recite.revealed = new Set();
@@ -1503,6 +1528,7 @@
   function closePoem() {
     stopPoemAudio();
     resetPoemRecording();
+    resetPoemDictation();
     state.recite.poem = null;
     if (els.poemReader) els.poemReader.hidden = true;
     if (els.poemList) els.poemList.hidden = false;
@@ -1579,6 +1605,256 @@
     playAudio(state.recite.recordUrl, {
       onerror: () => showToast('未能播放錄音。'),
     });
+  }
+
+  /* ---------------------------------------------------------
+     poem dictation
+     --------------------------------------------------------- */
+  function isCjkCharacter(ch) {
+    return /[\u3400-\u9fff]/.test(ch);
+  }
+
+  function poemDictationCells(line) {
+    const count = Array.from(String(line || '')).filter(isCjkCharacter).length;
+    return Math.max(1, Math.min(count || 1, 8));
+  }
+
+  function buildPoemDictationGrid(line) {
+    const grid = els.poemDictationGrid;
+    if (!grid) return;
+    const cells = poemDictationCells(line);
+    grid.style.setProperty('--cells', cells);
+    grid.innerHTML = '';
+    for (let i = 0; i < cells; i += 1) {
+      const cell = document.createElement('div');
+      cell.className = 'dictation-cell';
+      grid.appendChild(cell);
+    }
+    if (els.poemDictationCanvas) grid.appendChild(els.poemDictationCanvas);
+  }
+
+  function resizePoemDictationCanvas() {
+    const canvas = els.poemDictationCanvas;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    state.poemDictation.canvasW = rect.width;
+    state.poemDictation.canvasH = rect.height;
+    state.poemDictation.canvasDpr = dpr;
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    drawPoemDictationStrokes();
+  }
+
+  function drawPoemDictationStrokes() {
+    const canvas = els.poemDictationCanvas;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const d = state.poemDictation;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(d.canvasDpr, 0, 0, d.canvasDpr, 0, 0);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const w = d.canvasW;
+    const h = d.canvasH;
+    d.strokes.forEach(stroke => {
+      if (!stroke.points?.length) return;
+      ctx.beginPath();
+      ctx.strokeStyle = stroke.color;
+      ctx.lineWidth = stroke.size;
+      if (stroke.points.length === 1) {
+        const p = stroke.points[0];
+        ctx.arc(p.x * w, p.y * h, stroke.size / 2, 0, Math.PI * 2);
+        ctx.fillStyle = stroke.color;
+        ctx.fill();
+        return;
+      }
+      stroke.points.forEach((point, index) => {
+        const x = point.x * w;
+        const y = point.y * h;
+        if (index === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    });
+  }
+
+  function poemDictationPoint(event) {
+    const canvas = els.poemDictationCanvas;
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)),
+      y: Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height)),
+    };
+  }
+
+  function clearPoemDictationStrokes() {
+    state.poemDictation.strokes = [];
+    state.poemDictation.currentStroke = null;
+    drawPoemDictationStrokes();
+  }
+
+  function speakPoemDictationLine() {
+    const d = state.poemDictation;
+    const line = d?.lines?.[d.index];
+    if (!line || !d.poem) return;
+    stopAudio();
+    if (synth) {
+      try { synth.cancel(); } catch (err) { /* ignore */ }
+    }
+    if (!d.poem.custom && playAudio(poemLineAudioPath(d.poem.id, line.lineIndex), {
+      onerror: () => speakText(line.text, { rate: 0.9 }),
+    })) return;
+    speakText(line.text, { rate: 0.9 });
+  }
+
+  function startPoemDictation(poemId) {
+    const poem = allPoemsForProfile().find(item => item.id === poemId);
+    if (!poem) return;
+    stopPoemAudio();
+    if (state.recite?.recorder) resetPoemRecording();
+    const lines = poem.lines
+      .map((text, lineIndex) => ({ text, lineIndex }))
+      .filter(line => Array.from(line.text).some(isCjkCharacter));
+    if (!lines.length) {
+      showToast('這首古詩沒有可默寫的句子。');
+      return;
+    }
+    state.poemDictation = {
+      poem, lines, index: 0, correct: 0, revealed: false, hintShown: false,
+      strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1,
+    };
+    if (els.poemDictationSummary) els.poemDictationSummary.hidden = true;
+    if (els.poemDictation) els.poemDictation.hidden = false;
+    if (els.poemList) els.poemList.hidden = true;
+    if (els.poemReader) els.poemReader.hidden = true;
+    renderPoemDictation();
+  }
+
+  function renderPoemDictation() {
+    const d = state.poemDictation;
+    if (!d?.lines?.length) return;
+    if (d.index >= d.lines.length) {
+      finishPoemDictation();
+      return;
+    }
+    const line = d.lines[d.index];
+    d.revealed = false;
+    d.hintShown = false;
+    d.strokes = [];
+    d.currentStroke = null;
+    if (els.poemDictationProgress) els.poemDictationProgress.textContent = `${d.index + 1} / ${d.lines.length}`;
+    if (els.poemDictationScore) els.poemDictationScore.textContent = `答對 ${d.correct}`;
+    if (els.poemDictationHint) els.poemDictationHint.textContent = `聽讀音，寫出第 ${d.index + 1} 句。`;
+    if (els.poemDictationAnswer) {
+      els.poemDictationAnswer.hidden = true;
+      els.poemDictationAnswer.innerHTML = '';
+    }
+    if (els.poemDictationCorrect) els.poemDictationCorrect.hidden = true;
+    if (els.poemDictationRetry) els.poemDictationRetry.hidden = true;
+    if (els.poemDictationReveal) els.poemDictationReveal.hidden = false;
+    if (els.poemDictationHintBtn) els.poemDictationHintBtn.hidden = false;
+    buildPoemDictationGrid(line.text);
+    requestAnimationFrame(resizePoemDictationCanvas);
+  }
+
+  function showPoemDictationHint() {
+    const d = state.poemDictation;
+    const line = d?.lines?.[d.index];
+    if (!line) return;
+    d.hintShown = true;
+    const first = Array.from(line.text).find(isCjkCharacter) || '';
+    if (els.poemDictationHint) {
+      els.poemDictationHint.textContent = `第 ${d.index + 1} 句 · 開頭：${first}`;
+    }
+  }
+
+  function revealPoemDictation() {
+    const d = state.poemDictation;
+    const line = d?.lines?.[d.index];
+    if (!line || d.revealed) return;
+    d.revealed = true;
+    if (els.poemDictationAnswer) {
+      els.poemDictationAnswer.hidden = false;
+      els.poemDictationAnswer.innerHTML = `<strong>${escapeHTML(line.text)}</strong>`;
+    }
+    if (els.poemDictationReveal) els.poemDictationReveal.hidden = true;
+    if (els.poemDictationCorrect) els.poemDictationCorrect.hidden = false;
+    if (els.poemDictationRetry) els.poemDictationRetry.hidden = false;
+  }
+
+  function markPoemDictation(correct) {
+    const d = state.poemDictation;
+    if (!d?.lines?.length || d.index >= d.lines.length) return;
+    if (correct) d.correct += 1;
+    d.index += 1;
+    renderPoemDictation();
+  }
+
+  function retryPoemDictation() {
+    const d = state.poemDictation;
+    if (!d?.lines?.length) return;
+    d.revealed = false;
+    d.hintShown = false;
+    if (els.poemDictationAnswer) {
+      els.poemDictationAnswer.hidden = true;
+      els.poemDictationAnswer.innerHTML = '';
+    }
+    if (els.poemDictationCorrect) els.poemDictationCorrect.hidden = true;
+    if (els.poemDictationRetry) els.poemDictationRetry.hidden = true;
+    if (els.poemDictationReveal) els.poemDictationReveal.hidden = false;
+    if (els.poemDictationHintBtn) els.poemDictationHintBtn.hidden = false;
+    if (els.poemDictationHint) els.poemDictationHint.textContent = `再寫一次，第 ${d.index + 1} 句。`;
+    clearPoemDictationStrokes();
+  }
+
+  function finishPoemDictation() {
+    const d = state.poemDictation;
+    const total = d?.lines?.length || 0;
+    const correct = d?.correct || 0;
+    if (els.poemDictation) els.poemDictation.hidden = true;
+    if (els.poemDictationSummary) {
+      els.poemDictationSummary.hidden = false;
+      els.poemDictationSummary.innerHTML = `
+        <strong>詩句默寫完成</strong>
+        <p>共 ${total} 句，答對 ${correct} 句。${correct === total ? '全部寫對了，背得很熟！' : '再默一次，記住容易寫錯的句子。'}</p>
+        <div class="dictation-actions">
+          <button class="btn btn-primary btn-small" type="button" data-poem-dictation-again>再默一次</button>
+          <button class="btn btn-quiet btn-small" type="button" data-poem-dictation-back>返回詩選</button>
+        </div>
+      `;
+    }
+    if (els.poemList) els.poemList.hidden = false;
+    const profile = currentProfile();
+    const previous = profile.stats.poemDictation || { best: 0, total: 0 };
+    if (correct > previous.best || (correct === previous.best && total > previous.total)) {
+      profile.stats.poemDictation = { best: correct, total };
+    }
+    saveLibrary();
+    renderStudyStats();
+  }
+
+  function exitPoemDictation() {
+    resetPoemDictation();
+    if (els.poemList) els.poemList.hidden = false;
+    if (els.poemReader) els.poemReader.hidden = true;
+    renderPoemLibrary();
+  }
+
+  function resetPoemDictation() {
+    stopAudio();
+    if (synth) {
+      try { synth.cancel(); } catch (err) { /* ignore */ }
+    }
+    state.poemDictation = {
+      poem: null, lines: [], index: 0, correct: 0, revealed: false, hintShown: false,
+      strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1,
+    };
+    if (els.poemDictation) els.poemDictation.hidden = true;
+    if (els.poemDictationSummary) els.poemDictationSummary.hidden = true;
   }
 
   /* ---------------------------------------------------------
@@ -2786,6 +3062,13 @@
       return;
     }
 
+    const poemDictate = event.target.closest('[data-poem-dictate]');
+    if (poemDictate) {
+      event.preventDefault();
+      startPoemDictation(poemDictate.dataset.poemDictate);
+      return;
+    }
+
     const poemCard = event.target.closest('[data-poem-card]');
     if (poemCard) {
       openPoem(poemCard.dataset.poemCard);
@@ -2811,6 +3094,14 @@
     if (event.target.closest('[data-dictation-back]')) {
       if (els.dictationSummary) els.dictationSummary.hidden = true;
       setStudyTab('library');
+      return;
+    }
+    if (event.target.closest('[data-poem-dictation-again]')) {
+      if (state.poemDictation?.poem?.id) startPoemDictation(state.poemDictation.poem.id);
+      return;
+    }
+    if (event.target.closest('[data-poem-dictation-back]')) {
+      exitPoemDictation();
       return;
     }
     if (event.target.closest('[data-practice-again]')) {
@@ -2870,6 +3161,44 @@
   els.reciteBack?.addEventListener('click', closePoem);
   els.poemRecord?.addEventListener('click', togglePoemRecording);
   els.poemRecordPlay?.addEventListener('click', playPoemRecording);
+  els.poemDictate?.addEventListener('click', () => {
+    if (state.recite?.poem?.id) startPoemDictation(state.recite.poem.id);
+  });
+  els.poemDictationPlay?.addEventListener('click', speakPoemDictationLine);
+  els.poemDictationHintBtn?.addEventListener('click', showPoemDictationHint);
+  els.poemDictationClear?.addEventListener('click', clearPoemDictationStrokes);
+  els.poemDictationReveal?.addEventListener('click', revealPoemDictation);
+  els.poemDictationCorrect?.addEventListener('click', () => markPoemDictation(true));
+  els.poemDictationRetry?.addEventListener('click', retryPoemDictation);
+  els.poemDictationBack?.addEventListener('click', exitPoemDictation);
+
+  if (els.poemDictationCanvas) {
+    els.poemDictationCanvas.addEventListener('pointerdown', event => {
+      const d = state.poemDictation;
+      if (!d?.lines?.length || d.index >= d.lines.length) return;
+      event.preventDefault();
+      els.poemDictationCanvas.setPointerCapture?.(event.pointerId);
+      const point = poemDictationPoint(event);
+      d.currentStroke = { points: [point], color: '#2f2720', size: 5 };
+      d.strokes.push(d.currentStroke);
+      drawPoemDictationStrokes();
+    });
+    els.poemDictationCanvas.addEventListener('pointermove', event => {
+      const d = state.poemDictation;
+      if (!d?.currentStroke) return;
+      event.preventDefault();
+      d.currentStroke.points.push(poemDictationPoint(event));
+      drawPoemDictationStrokes();
+    });
+    const endStroke = event => {
+      if (!state.poemDictation?.currentStroke) return;
+      state.poemDictation.currentStroke = null;
+      try { els.poemDictationCanvas.releasePointerCapture?.(event.pointerId); } catch (err) { /* ignore */ }
+    };
+    els.poemDictationCanvas.addEventListener('pointerup', endStroke);
+    els.poemDictationCanvas.addEventListener('pointercancel', endStroke);
+    els.poemDictationCanvas.addEventListener('pointerleave', endStroke);
+  }
 
   /* dictation handwriting pad */
   if (els.dictationCanvas) {
@@ -2921,7 +3250,7 @@
     if (['home', 'write', 'read', 'curriculum', 'study'].includes(hash) && hash !== state.view) setView(hash);
   });
 
-  window.addEventListener('resize', debounce(() => { resizeCanvas(); resizeDictationCanvas(); }, 120));
+  window.addEventListener('resize', debounce(() => { resizeCanvas(); resizeDictationCanvas(); resizePoemDictationCanvas(); }, 120));
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
@@ -2929,6 +3258,7 @@
       stopReading();
       stopPoemAudio();
       if (state.recite?.recorder) resetPoemRecording();
+      resetPoemDictation();
       if (synth) {
         try { synth.cancel(); } catch (err) { /* ignore */ }
       }

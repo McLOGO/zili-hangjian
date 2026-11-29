@@ -1130,6 +1130,13 @@ body.no-scroll { overflow: hidden; }
 .poem-card strong { display: block; font-family: var(--font-kai); font-size: 24px; font-weight: 500; margin-bottom: 4px; }
 .poem-card small { color: var(--muted); font-size: 10px; }
 .poem-card .poem-delete { float: right; border: 0; background: none; color: #b98e8e; cursor: pointer; font-size: 13px; }
+.poem-card-dictate {
+  display: inline-flex; align-items: center; margin-top: 6px;
+  border: 1px solid var(--line-strong); background: var(--paper-deep); color: var(--ink-soft);
+  border-radius: 999px; padding: 4px 10px; font-size: 9.5px; cursor: pointer;
+}
+.poem-card-dictate:hover { background: var(--red-faint); border-color: #cfaeaa; color: var(--red-dark); }
+.poem-dictation { max-width: 720px; margin: 20px auto 0; }
 .poem-reader { max-width: 760px; margin: 22px auto 0; padding: 24px; border-radius: 18px; background: #fffdfa; border: 1px solid var(--line); }
 .poem-meta { display: flex; gap: 10px; color: var(--muted); font-size: 10px; letter-spacing: .08em; }
 .poem-reader h2 { margin: 8px 0 16px; font-family: var(--font-kai); font-size: 32px; font-weight: 500; }

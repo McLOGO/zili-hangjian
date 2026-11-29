@@ -385,11 +385,39 @@
                 <button class="btn btn-quiet btn-small" type="button" id="poem-lines-play">逐句聽</button>
                 <button class="btn btn-quiet btn-small" type="button" id="poem-recite-toggle">背誦模式</button>
                 <button class="btn btn-quiet btn-small" type="button" id="poem-show-all" hidden>顯示全部</button>
+                <button class="btn btn-quiet btn-small" type="button" id="poem-dictate">默寫</button>
                 <button class="btn btn-quiet btn-small" type="button" id="poem-record">錄音</button>
                 <button class="btn btn-quiet btn-small" type="button" id="poem-record-play" hidden>播放錄音</button>
               </div>
               <p class="poem-hint" id="poem-hint">點詩句可以顯示；試背完再點。</p>
             </div>
+
+            <div class="dictation-session poem-dictation" id="poem-dictation" hidden>
+              <div class="session-top">
+                <span id="poem-dictation-progress">1 / 4</span>
+                <button class="btn btn-quiet btn-small" type="button" id="poem-dictation-back">退出默寫</button>
+                <span id="poem-dictation-score">答對 0</span>
+              </div>
+              <div class="dictation-prompt">
+                <span class="info-label">默寫</span>
+                <p id="poem-dictation-hint">聽讀音，寫出這一句。</p>
+                <button class="btn btn-quiet btn-small" type="button" id="poem-dictation-play">聽讀音</button>
+                <button class="btn btn-quiet btn-small" type="button" id="poem-dictation-hint-btn">提示</button>
+              </div>
+              <div class="dictation-grid-wrap">
+                <div class="dictation-grid" id="poem-dictation-grid" style="--cells:5">
+                  <canvas id="poem-dictation-canvas" aria-label="默寫古詩田字格"></canvas>
+                </div>
+              </div>
+              <div class="dictation-actions">
+                <button class="btn btn-quiet btn-small" type="button" id="poem-dictation-clear">清除</button>
+                <button class="btn btn-quiet btn-small" type="button" id="poem-dictation-reveal">顯示答案</button>
+                <button class="btn btn-primary btn-small" type="button" id="poem-dictation-correct" hidden>我寫對了</button>
+                <button class="btn btn-quiet btn-small" type="button" id="poem-dictation-retry" hidden>再練一次</button>
+              </div>
+              <div class="dictation-answer" id="poem-dictation-answer" hidden></div>
+            </div>
+            <div class="dictation-summary" id="poem-dictation-summary" hidden></div>
           </section>
         </div>
       </div>
