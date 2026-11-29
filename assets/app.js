@@ -413,6 +413,7 @@
     practice: { questions: [], index: 0, score: 0, answered: false },
     recite: { poem: null, hidden: false, revealed: new Set(), lineIndex: -1, recorder: null, stream: null, recordUrl: '' },
     poemDictation: { poem: null, lines: [], index: 0, correct: 0, revealed: false, hintShown: false, strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1 },
+    poemTrace: { poem: null, strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1, guideVisible: true },
   };
 
   const els = {
@@ -579,6 +580,17 @@
     poemDictationAnswer: $('#poem-dictation-answer'),
     poemDictationSummary: $('#poem-dictation-summary'),
     poemDictationBack: $('#poem-dictation-back'),
+    poemTraceBtn: $('#poem-trace-btn'),
+    poemTrace: $('#poem-trace'),
+    poemTraceTitle: $('#poem-trace-title'),
+    poemTraceGuide: $('#poem-trace-guide'),
+    poemTraceSheet: $('#poem-trace-sheet'),
+    poemTraceCanvas: $('#poem-trace-canvas'),
+    poemTracePlay: $('#poem-trace-play'),
+    poemTraceGuideBtn: $('#poem-trace-guide-btn'),
+    poemTraceClear: $('#poem-trace-clear'),
+    poemTraceBack: $('#poem-trace-back'),
+    poemTraceHint: $('#poem-trace-hint'),
   };
 
   /* ---------------------------------------------------------
@@ -684,6 +696,7 @@
       stopPoemAudio();
       if (state.recite?.recorder) resetPoemRecording();
       resetPoemDictation();
+      resetPoemTrace();
     }
     state.view = name;
     els.views.forEach(view => view.classList.toggle('is-active', view.id === `view-${name}`));
@@ -767,6 +780,7 @@
     saveLibrary();
     stopPoemAudio();
     resetPoemDictation();
+    resetPoemTrace();
     if (state.recite?.poem) closePoem();
     resetPoemRecording();
     state.dictation = { items: [], index: 0, correct: 0, revealed: false, strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1 };
@@ -787,6 +801,7 @@
   function setStudyTab(tab) {
     if (!['library', 'dictation', 'practice', 'recite'].includes(tab)) return;
     resetPoemDictation();
+    resetPoemTrace();
     if (tab !== 'recite') {
       stopPoemAudio();
       if (state.recite?.recorder) resetPoemRecording();
@@ -1467,6 +1482,7 @@
         <strong>${escapeHTML(poem.title)}</strong>
         <small>${poem.lines.length} 句${poem.custom ? ' · 自訂' : ''}</small>
         <button class="poem-card-dictate" type="button" data-poem-dictate="${poem.id}">默寫</button>
+        <button class="poem-card-dictate" type="button" data-poem-trace="${poem.id}">描字</button>
         ${poem.custom ? `<button class="poem-delete" type="button" data-delete-library-poem="${poem.id}" aria-label="刪除${escapeHTML(poem.title)}">×</button>` : ''}
       </div>
     `).join('');
@@ -1478,6 +1494,7 @@
     stopPoemAudio();
     resetPoemRecording();
     resetPoemDictation();
+    resetPoemTrace();
     state.recite.poem = poem;
     state.recite.hidden = false;
     state.recite.revealed = new Set();
@@ -1529,6 +1546,7 @@
     stopPoemAudio();
     resetPoemRecording();
     resetPoemDictation();
+    resetPoemTrace();
     state.recite.poem = null;
     if (els.poemReader) els.poemReader.hidden = true;
     if (els.poemList) els.poemList.hidden = false;
@@ -1855,6 +1873,121 @@
     };
     if (els.poemDictation) els.poemDictation.hidden = true;
     if (els.poemDictationSummary) els.poemDictationSummary.hidden = true;
+  }
+
+  /* ---------------------------------------------------------
+     poem tracing (描字)
+     --------------------------------------------------------- */
+  function resetPoemTrace() {
+    stopAudio();
+    if (synth) {
+      try { synth.cancel(); } catch (err) { /* ignore */ }
+    }
+    state.poemTrace = { poem: null, strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1, guideVisible: true };
+    if (els.poemTrace) els.poemTrace.hidden = true;
+  }
+
+  function startPoemTrace(poemId) {
+    const poem = allPoemsForProfile().find(item => item.id === poemId);
+    if (!poem) return;
+    stopPoemAudio();
+    resetPoemDictation();
+    if (state.recite?.recorder) resetPoemRecording();
+    state.recite.poem = poem;
+    state.poemTrace = { poem, strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1, guideVisible: true };
+    if (els.poemTraceTitle) els.poemTraceTitle.textContent = poem.title;
+    renderPoemTraceGuide(poem);
+    if (els.poemList) els.poemList.hidden = true;
+    if (els.poemReader) els.poemReader.hidden = true;
+    if (els.poemTrace) els.poemTrace.hidden = false;
+    if (els.poemTraceGuideBtn) els.poemTraceGuideBtn.textContent = '隱藏範字';
+    requestAnimationFrame(resizePoemTraceCanvas);
+  }
+
+  function renderPoemTraceGuide(poem) {
+    if (!els.poemTraceGuide) return;
+    els.poemTraceGuide.innerHTML = poem.lines
+      .map(line => `<div class="poem-trace-line">${escapeHTML(line)}</div>`)
+      .join('');
+    els.poemTraceGuide.classList.toggle('is-hidden', !state.poemTrace.guideVisible);
+  }
+
+  function resizePoemTraceCanvas() {
+    const canvas = els.poemTraceCanvas;
+    const sheet = els.poemTraceSheet;
+    if (!canvas || !sheet) return;
+    const rect = sheet.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    state.poemTrace.canvasW = rect.width;
+    state.poemTrace.canvasH = rect.height;
+    state.poemTrace.canvasDpr = dpr;
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    drawPoemTraceStrokes();
+  }
+
+  function drawPoemTraceStrokes() {
+    const canvas = els.poemTraceCanvas;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const d = state.poemTrace;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(d.canvasDpr, 0, 0, d.canvasDpr, 0, 0);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const w = d.canvasW;
+    const h = d.canvasH;
+    d.strokes.forEach(stroke => {
+      if (!stroke.points?.length) return;
+      ctx.beginPath();
+      ctx.strokeStyle = stroke.color;
+      ctx.lineWidth = stroke.size;
+      if (stroke.points.length === 1) {
+        const p = stroke.points[0];
+        ctx.arc(p.x * w, p.y * h, stroke.size / 2, 0, Math.PI * 2);
+        ctx.fillStyle = stroke.color;
+        ctx.fill();
+        return;
+      }
+      stroke.points.forEach((point, index) => {
+        const x = point.x * w;
+        const y = point.y * h;
+        if (index === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    });
+  }
+
+  function poemTracePoint(event) {
+    const canvas = els.poemTraceCanvas;
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)),
+      y: Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height)),
+    };
+  }
+
+  function clearPoemTraceStrokes() {
+    state.poemTrace.strokes = [];
+    state.poemTrace.currentStroke = null;
+    drawPoemTraceStrokes();
+  }
+
+  function togglePoemTraceGuide() {
+    state.poemTrace.guideVisible = !state.poemTrace.guideVisible;
+    if (els.poemTraceGuide) els.poemTraceGuide.classList.toggle('is-hidden', !state.poemTrace.guideVisible);
+    if (els.poemTraceGuideBtn) els.poemTraceGuideBtn.textContent = state.poemTrace.guideVisible ? '隱藏範字' : '顯示範字';
+  }
+
+  function exitPoemTrace() {
+    resetPoemTrace();
+    if (els.poemList) els.poemList.hidden = false;
+    if (els.poemReader) els.poemReader.hidden = true;
+    renderPoemLibrary();
   }
 
   /* ---------------------------------------------------------
@@ -3069,6 +3202,13 @@
       return;
     }
 
+    const poemTrace = event.target.closest('[data-poem-trace]');
+    if (poemTrace) {
+      event.preventDefault();
+      startPoemTrace(poemTrace.dataset.poemTrace);
+      return;
+    }
+
     const poemCard = event.target.closest('[data-poem-card]');
     if (poemCard) {
       openPoem(poemCard.dataset.poemCard);
@@ -3164,6 +3304,41 @@
   els.poemDictate?.addEventListener('click', () => {
     if (state.recite?.poem?.id) startPoemDictation(state.recite.poem.id);
   });
+  els.poemTraceBtn?.addEventListener('click', () => {
+    if (state.recite?.poem?.id) startPoemTrace(state.recite.poem.id);
+  });
+  els.poemTracePlay?.addEventListener('click', playPoemFull);
+  els.poemTraceGuideBtn?.addEventListener('click', togglePoemTraceGuide);
+  els.poemTraceClear?.addEventListener('click', clearPoemTraceStrokes);
+  els.poemTraceBack?.addEventListener('click', exitPoemTrace);
+
+  if (els.poemTraceCanvas) {
+    els.poemTraceCanvas.addEventListener('pointerdown', event => {
+      const d = state.poemTrace;
+      if (!d?.poem) return;
+      event.preventDefault();
+      els.poemTraceCanvas.setPointerCapture?.(event.pointerId);
+      const point = poemTracePoint(event);
+      d.currentStroke = { points: [point], color: '#2f2720', size: 5 };
+      d.strokes.push(d.currentStroke);
+      drawPoemTraceStrokes();
+    });
+    els.poemTraceCanvas.addEventListener('pointermove', event => {
+      const d = state.poemTrace;
+      if (!d?.currentStroke) return;
+      event.preventDefault();
+      d.currentStroke.points.push(poemTracePoint(event));
+      drawPoemTraceStrokes();
+    });
+    const endStroke = event => {
+      if (!state.poemTrace?.currentStroke) return;
+      state.poemTrace.currentStroke = null;
+      try { els.poemTraceCanvas.releasePointerCapture?.(event.pointerId); } catch (err) { /* ignore */ }
+    };
+    els.poemTraceCanvas.addEventListener('pointerup', endStroke);
+    els.poemTraceCanvas.addEventListener('pointercancel', endStroke);
+    els.poemTraceCanvas.addEventListener('pointerleave', endStroke);
+  }
   els.poemDictationPlay?.addEventListener('click', speakPoemDictationLine);
   els.poemDictationHintBtn?.addEventListener('click', showPoemDictationHint);
   els.poemDictationClear?.addEventListener('click', clearPoemDictationStrokes);
@@ -3250,7 +3425,7 @@
     if (['home', 'write', 'read', 'curriculum', 'study'].includes(hash) && hash !== state.view) setView(hash);
   });
 
-  window.addEventListener('resize', debounce(() => { resizeCanvas(); resizeDictationCanvas(); resizePoemDictationCanvas(); }, 120));
+  window.addEventListener('resize', debounce(() => { resizeCanvas(); resizeDictationCanvas(); resizePoemDictationCanvas(); resizePoemTraceCanvas(); }, 120));
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
@@ -3259,6 +3434,7 @@
       stopPoemAudio();
       if (state.recite?.recorder) resetPoemRecording();
       resetPoemDictation();
+      resetPoemTrace();
       if (synth) {
         try { synth.cancel(); } catch (err) { /* ignore */ }
       }

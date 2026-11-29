@@ -386,6 +386,7 @@
                 <button class="btn btn-quiet btn-small" type="button" id="poem-recite-toggle">背誦模式</button>
                 <button class="btn btn-quiet btn-small" type="button" id="poem-show-all" hidden>顯示全部</button>
                 <button class="btn btn-quiet btn-small" type="button" id="poem-dictate">默寫</button>
+                <button class="btn btn-quiet btn-small" type="button" id="poem-trace-btn">描字</button>
                 <button class="btn btn-quiet btn-small" type="button" id="poem-record">錄音</button>
                 <button class="btn btn-quiet btn-small" type="button" id="poem-record-play" hidden>播放錄音</button>
               </div>
@@ -418,6 +419,23 @@
               <div class="dictation-answer" id="poem-dictation-answer" hidden></div>
             </div>
             <div class="dictation-summary" id="poem-dictation-summary" hidden></div>
+
+            <div class="poem-trace" id="poem-trace" hidden>
+              <div class="poem-trace-head">
+                <div><span class="eyebrow">描字</span><h2 id="poem-trace-title">古詩描紅</h2></div>
+                <div class="poem-actions">
+                  <button class="btn btn-primary btn-small" type="button" id="poem-trace-play">聽全文</button>
+                  <button class="btn btn-quiet btn-small" type="button" id="poem-trace-guide-btn">隱藏範字</button>
+                  <button class="btn btn-quiet btn-small" type="button" id="poem-trace-clear">清除</button>
+                  <button class="btn btn-quiet btn-small" type="button" id="poem-trace-back">返回詩選</button>
+                </div>
+              </div>
+              <p class="poem-hint" id="poem-trace-hint">照住灰色範字，喺上面一筆一筆描；寫得唔啱可以「清除」再試。</p>
+              <div class="poem-trace-sheet" id="poem-trace-sheet">
+                <div class="poem-trace-guide" id="poem-trace-guide"></div>
+                <canvas id="poem-trace-canvas" aria-label="古詩描紅畫布"></canvas>
+              </div>
+            </div>
           </section>
         </div>
       </div>
