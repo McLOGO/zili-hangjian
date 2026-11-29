@@ -1195,3 +1195,23 @@ body.no-scroll { overflow: hidden; }
   .dictation-answer strong { font-size: 30px; }
   .poem-line { font-size: 19px; }
 }
+
+/* 詞語練習：描紅 */
+.practice-trace { max-width: 720px; margin: 20px auto 0; }
+.practice-trace .mode-head { align-items: flex-start; }
+.practice-trace-grid {
+  width: min(100%, max(220px, calc(var(--cells) * 108px)));
+  aspect-ratio: var(--cells) / 1;
+}
+.dictation-guide-char {
+  position: absolute; inset: 0; z-index: 1; display: grid; place-items: center;
+  font-family: var(--font-kai); font-size: 58px; line-height: 1;
+  color: #d7c3ad; pointer-events: none; user-select: none;
+}
+.practice-trace-guide-hidden .dictation-guide-char { opacity: 0; }
+#practice-trace-canvas { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+@media (max-width: 720px) {
+  .practice-trace .mode-head { flex-direction: column; }
+  .dictation-guide-char { font-size: 46px; }
+  .practice-trace-grid { width: min(100%, max(200px, calc(var(--cells) * 88px))); }
+}

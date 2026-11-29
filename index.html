@@ -351,6 +351,7 @@
                   <option value="custom">我的詞語</option>
                 </select>
                 <button class="btn btn-primary" type="button" id="practice-start">開始練習</button>
+                <button class="btn btn-quiet" type="button" id="practice-trace-start">描紅</button>
               </div>
             </div>
             <div class="practice-session" id="practice-session" hidden>
@@ -366,6 +367,27 @@
               </div>
             </div>
             <div class="practice-summary" id="practice-summary" hidden></div>
+
+            <div class="practice-trace" id="practice-trace" hidden>
+              <div class="mode-head">
+                <div><span class="eyebrow">詞語描紅</span><h2 id="practice-trace-title">照着範字描一描。</h2><p id="practice-trace-progress">1 / 8</p></div>
+                <div class="mode-controls">
+                  <button class="btn btn-quiet btn-small" type="button" id="practice-trace-play">聽讀音</button>
+                  <button class="btn btn-quiet btn-small" type="button" id="practice-trace-guide-btn">隱藏範字</button>
+                  <button class="btn btn-quiet btn-small" type="button" id="practice-trace-clear">清除</button>
+                  <button class="btn btn-primary btn-small" type="button" id="practice-trace-next">下一個</button>
+                  <button class="btn btn-quiet btn-small" type="button" id="practice-trace-back">返回練習</button>
+                </div>
+              </div>
+              <p class="poem-hint" id="practice-trace-hint">照住淺色範字，一筆一筆描；描熟咗可以隱藏範字再寫。</p>
+              <div class="practice-trace-body" id="practice-trace-body">
+                <div class="dictation-grid-wrap">
+                  <div class="dictation-grid practice-trace-grid" id="practice-trace-grid" style="--cells:2">
+                    <canvas id="practice-trace-canvas" aria-label="詞語描紅畫布"></canvas>
+                  </div>
+                </div>
+              </div>
+            </div>
           </section>
         </div>
 

@@ -414,6 +414,7 @@
     recite: { poem: null, hidden: false, revealed: new Set(), lineIndex: -1, recorder: null, stream: null, recordUrl: '' },
     poemDictation: { poem: null, lines: [], index: 0, correct: 0, revealed: false, hintShown: false, strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1 },
     poemTrace: { poem: null, strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1, guideVisible: true },
+    practiceTrace: { words: [], index: 0, strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1, guideVisible: true },
   };
 
   const els = {
@@ -553,6 +554,18 @@
     practiceNext: $('#practice-next'),
     practiceSummary: $('#practice-summary'),
     practiceSourceLabel: $('#practice-source-label'),
+    practiceTraceStart: $('#practice-trace-start'),
+    practiceTrace: $('#practice-trace'),
+    practiceTraceTitle: $('#practice-trace-title'),
+    practiceTraceProgress: $('#practice-trace-progress'),
+    practiceTraceHint: $('#practice-trace-hint'),
+    practiceTraceGrid: $('#practice-trace-grid'),
+    practiceTraceCanvas: $('#practice-trace-canvas'),
+    practiceTracePlay: $('#practice-trace-play'),
+    practiceTraceGuideBtn: $('#practice-trace-guide-btn'),
+    practiceTraceClear: $('#practice-trace-clear'),
+    practiceTraceNext: $('#practice-trace-next'),
+    practiceTraceBack: $('#practice-trace-back'),
     reciteBack: $('#recite-back'),
     reciteSourceLabel: $('#recite-source-label'),
     poemList: $('#poem-list'),
@@ -697,6 +710,7 @@
       if (state.recite?.recorder) resetPoemRecording();
       resetPoemDictation();
       resetPoemTrace();
+      resetPracticeTrace();
     }
     state.view = name;
     els.views.forEach(view => view.classList.toggle('is-active', view.id === `view-${name}`));
@@ -781,6 +795,7 @@
     stopPoemAudio();
     resetPoemDictation();
     resetPoemTrace();
+    resetPracticeTrace();
     if (state.recite?.poem) closePoem();
     resetPoemRecording();
     state.dictation = { items: [], index: 0, correct: 0, revealed: false, strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1 };
@@ -802,6 +817,7 @@
     if (!['library', 'dictation', 'practice', 'recite'].includes(tab)) return;
     resetPoemDictation();
     resetPoemTrace();
+    resetPracticeTrace();
     if (tab !== 'recite') {
       stopPoemAudio();
       if (state.recite?.recorder) resetPoemRecording();
@@ -1283,6 +1299,7 @@
   }
 
   function startPractice() {
+    resetPracticeTrace();
     const source = els.practiceSource?.value || 'auto';
     const pool = practicePool(source);
     if (pool.length < 3) {
@@ -1990,6 +2007,190 @@
     if (els.poemList) els.poemList.hidden = false;
     if (els.poemReader) els.poemReader.hidden = true;
     renderPoemLibrary();
+  }
+
+  /* ---------------------------------------------------------
+     word tracing (詞語描紅)
+     --------------------------------------------------------- */
+  function resetPracticeTrace() {
+    stopAudio();
+    if (synth) {
+      try { synth.cancel(); } catch (err) { /* ignore */ }
+    }
+    state.practiceTrace = { words: [], index: 0, strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1, guideVisible: true };
+    if (els.practiceTrace) els.practiceTrace.hidden = true;
+  }
+
+  function practiceTracePool(source) {
+    const seen = new Set();
+    return practicePool(source)
+      .filter(item => {
+        const chars = Array.from(item.word || '');
+        return chars.length >= 1 && chars.length <= 6 && chars.every(isCjkCharacter);
+      })
+      .filter(item => {
+        if (!item?.word || seen.has(item.word)) return false;
+        seen.add(item.word);
+        return true;
+      });
+  }
+
+  function startPracticeTrace() {
+    const source = els.practiceSource?.value || 'auto';
+    const pool = practiceTracePool(source);
+    if (!pool.length) {
+      showToast(source === 'custom' ? '請先加入詞語，或改用本年級詞語。' : '暫未有可描紅的詞語。');
+      return;
+    }
+    stopAudio();
+    if (synth) {
+      try { synth.cancel(); } catch (err) { /* ignore */ }
+    }
+    if (els.practiceSession) els.practiceSession.hidden = true;
+    if (els.practiceSummary) els.practiceSummary.hidden = true;
+    const words = shuffleArray(pool).slice(0, Math.min(8, pool.length));
+    state.practiceTrace = {
+      words, index: 0, strokes: [], currentStroke: null,
+      canvasW: 0, canvasH: 0, canvasDpr: 1, guideVisible: true,
+    };
+    if (els.practiceTrace) els.practiceTrace.hidden = false;
+    renderPracticeTraceWord();
+  }
+
+  function renderPracticeTraceWord() {
+    const t = state.practiceTrace;
+    if (!t?.words?.length) return;
+    if (t.index >= t.words.length) {
+      exitPracticeTrace();
+      showToast('描紅完成，做得好！');
+      return;
+    }
+    const item = t.words[t.index];
+    t.strokes = [];
+    t.currentStroke = null;
+    t.guideVisible = true;
+    if (els.practiceTraceProgress) els.practiceTraceProgress.textContent = `${t.index + 1} / ${t.words.length}`;
+    if (els.practiceTraceHint) els.practiceTraceHint.textContent = item.meaning || '照住淺色範字，一筆一筆描。';
+    if (els.practiceTraceGuideBtn) els.practiceTraceGuideBtn.textContent = '隱藏範字';
+    buildPracticeTraceGrid(item.word);
+    requestAnimationFrame(() => {
+      resizePracticeTraceCanvas();
+      setTimeout(resizePracticeTraceCanvas, 250);
+    });
+  }
+
+  function buildPracticeTraceGrid(word) {
+    const grid = els.practiceTraceGrid;
+    if (!grid) return;
+    const chars = Array.from(word || '').slice(0, 6);
+    grid.style.setProperty('--cells', Math.max(1, chars.length));
+    grid.classList.remove('practice-trace-guide-hidden');
+    grid.innerHTML = '';
+    chars.forEach(ch => {
+      const cell = document.createElement('div');
+      cell.className = 'dictation-cell';
+      const guide = document.createElement('span');
+      guide.className = 'dictation-guide-char';
+      guide.textContent = ch;
+      cell.appendChild(guide);
+      grid.appendChild(cell);
+    });
+    if (els.practiceTraceCanvas) grid.appendChild(els.practiceTraceCanvas);
+  }
+
+  function resizePracticeTraceCanvas() {
+    const canvas = els.practiceTraceCanvas;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    state.practiceTrace.canvasW = rect.width;
+    state.practiceTrace.canvasH = rect.height;
+    state.practiceTrace.canvasDpr = dpr;
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    drawPracticeTraceStrokes();
+  }
+
+  function drawPracticeTraceStrokes() {
+    const canvas = els.practiceTraceCanvas;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const t = state.practiceTrace;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(t.canvasDpr, 0, 0, t.canvasDpr, 0, 0);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const w = t.canvasW;
+    const h = t.canvasH;
+    t.strokes.forEach(stroke => {
+      if (!stroke.points?.length) return;
+      ctx.beginPath();
+      ctx.strokeStyle = stroke.color;
+      ctx.lineWidth = stroke.size;
+      if (stroke.points.length === 1) {
+        const p = stroke.points[0];
+        ctx.arc(p.x * w, p.y * h, stroke.size / 2, 0, Math.PI * 2);
+        ctx.fillStyle = stroke.color;
+        ctx.fill();
+        return;
+      }
+      stroke.points.forEach((point, index) => {
+        const x = point.x * w;
+        const y = point.y * h;
+        if (index === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    });
+  }
+
+  function practiceTracePoint(event) {
+    const canvas = els.practiceTraceCanvas;
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)),
+      y: Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height)),
+    };
+  }
+
+  function clearPracticeTraceStrokes() {
+    state.practiceTrace.strokes = [];
+    state.practiceTrace.currentStroke = null;
+    drawPracticeTraceStrokes();
+  }
+
+  function speakPracticeTraceWord() {
+    const t = state.practiceTrace;
+    const item = t?.words?.[t.index];
+    if (!item) return;
+    speakWord(item.word, { custom: item.source === 'custom' });
+  }
+
+  function togglePracticeTraceGuide() {
+    const t = state.practiceTrace;
+    if (!t?.words?.length) return;
+    t.guideVisible = !t.guideVisible;
+    if (els.practiceTraceGrid) els.practiceTraceGrid.classList.toggle('practice-trace-guide-hidden', !t.guideVisible);
+    if (els.practiceTraceGuideBtn) els.practiceTraceGuideBtn.textContent = t.guideVisible ? '隱藏範字' : '顯示範字';
+  }
+
+  function nextPracticeTrace() {
+    const t = state.practiceTrace;
+    if (!t?.words?.length) return;
+    if (t.index >= t.words.length - 1) {
+      exitPracticeTrace();
+      showToast('描紅完成，做得好！');
+      return;
+    }
+    t.index += 1;
+    renderPracticeTraceWord();
+  }
+
+  function exitPracticeTrace() {
+    resetPracticeTrace();
   }
 
   /* ---------------------------------------------------------
@@ -3296,6 +3497,40 @@
   els.dictationRetry?.addEventListener('click', retryDictation);
   els.practiceStart?.addEventListener('click', startPractice);
   els.practiceNext?.addEventListener('click', nextPractice);
+  els.practiceTraceStart?.addEventListener('click', startPracticeTrace);
+  els.practiceTracePlay?.addEventListener('click', speakPracticeTraceWord);
+  els.practiceTraceGuideBtn?.addEventListener('click', togglePracticeTraceGuide);
+  els.practiceTraceClear?.addEventListener('click', clearPracticeTraceStrokes);
+  els.practiceTraceNext?.addEventListener('click', nextPracticeTrace);
+  els.practiceTraceBack?.addEventListener('click', exitPracticeTrace);
+
+  if (els.practiceTraceCanvas) {
+    els.practiceTraceCanvas.addEventListener('pointerdown', event => {
+      const t = state.practiceTrace;
+      if (!t?.words?.length || t.index >= t.words.length) return;
+      event.preventDefault();
+      els.practiceTraceCanvas.setPointerCapture?.(event.pointerId);
+      const point = practiceTracePoint(event);
+      t.currentStroke = { points: [point], color: '#2f2720', size: 5 };
+      t.strokes.push(t.currentStroke);
+      drawPracticeTraceStrokes();
+    });
+    els.practiceTraceCanvas.addEventListener('pointermove', event => {
+      const t = state.practiceTrace;
+      if (!t?.currentStroke) return;
+      event.preventDefault();
+      t.currentStroke.points.push(practiceTracePoint(event));
+      drawPracticeTraceStrokes();
+    });
+    const endStroke = event => {
+      if (!state.practiceTrace?.currentStroke) return;
+      state.practiceTrace.currentStroke = null;
+      try { els.practiceTraceCanvas.releasePointerCapture?.(event.pointerId); } catch (err) { /* ignore */ }
+    };
+    els.practiceTraceCanvas.addEventListener('pointerup', endStroke);
+    els.practiceTraceCanvas.addEventListener('pointercancel', endStroke);
+    els.practiceTraceCanvas.addEventListener('pointerleave', endStroke);
+  }
   els.poemPlay?.addEventListener('click', playPoemFull);
   els.poemLinesPlay?.addEventListener('click', playPoemLines);
   els.poemReciteToggle?.addEventListener('click', togglePoemRecite);
@@ -3427,7 +3662,7 @@
     if (['home', 'write', 'read', 'curriculum', 'study'].includes(hash) && hash !== state.view) setView(hash);
   });
 
-  window.addEventListener('resize', debounce(() => { resizeCanvas(); resizeDictationCanvas(); resizePoemDictationCanvas(); resizePoemTraceCanvas(); }, 120));
+  window.addEventListener('resize', debounce(() => { resizeCanvas(); resizeDictationCanvas(); resizePoemDictationCanvas(); resizePoemTraceCanvas(); resizePracticeTraceCanvas(); }, 120));
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
@@ -3437,6 +3672,7 @@
       if (state.recite?.recorder) resetPoemRecording();
       resetPoemDictation();
       resetPoemTrace();
+      resetPracticeTrace();
       if (synth) {
         try { synth.cancel(); } catch (err) { /* ignore */ }
       }
