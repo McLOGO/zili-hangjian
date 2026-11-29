@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fbf7ef">
-  <meta name="description" content="字裏行間：澳門小學 P1–P6 中文學習站，提供 120 個生字描紅、自然粵語讀音、24 篇閱讀理解、8 首古詩，以及默寫、詞語練習和背誦功能。">
+  <meta name="description" content="字裏行間：澳門小學 P1–P6 中文學習站，提供 120 個生字描紅、自然粵語讀音、26 篇文章、18 首古詩，以及默寫、詞語練習、描紅和背誦功能。">
   <title>字裏行間 · 澳門小學中文學習站</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23b23a34'/%3E%3Ctext x='32' y='45' font-size='40' text-anchor='middle' fill='white' font-family='serif'%3E%E5%AD%97%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="assets/styles.css">
@@ -402,6 +402,11 @@
               <div class="poem-meta"><span id="poem-dynasty"></span><span id="poem-author"></span></div>
               <h2 id="poem-title"></h2>
               <div class="poem-lines" id="poem-lines"></div>
+              <details class="poem-study" id="poem-study" hidden>
+                <summary>注釋與語譯</summary>
+                <div class="poem-notes" id="poem-notes"></div>
+                <p class="poem-translation" id="poem-translation"></p>
+              </details>
               <div class="poem-actions">
                 <button class="btn btn-primary btn-small" type="button" id="poem-play">聽全文</button>
                 <button class="btn btn-quiet btn-small" type="button" id="poem-lines-play">逐句聽</button>
@@ -661,6 +666,16 @@
               <span id="prompt-status"></span>
             </div>
           </section>
+
+          <section class="unit-practice-card" id="unit-practice-card" hidden>
+            <div class="section-mini-head">
+              <span class="info-label">單元練習</span>
+              <span id="unit-practice-progress">0 / 0</span>
+            </div>
+            <h3>第四單元 · 語文知識</h3>
+            <p class="unit-practice-intro" id="unit-practice-intro">做完選擇題，即刻對答案。</p>
+            <div id="unit-practice-body"></div>
+          </section>
         </div>
 
         <div class="article-shelf">
@@ -773,6 +788,7 @@
 
   <script src="assets/hanzi-writer.min.js"></script>
   <script src="data.js"></script>
+  <script src="extra.js"></script>
   <script src="assets/app.js"></script>
 </body>
 </html>

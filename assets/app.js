@@ -441,6 +441,10 @@
     promptText: $('#prompt-text'),
     promptDraft: $('#prompt-draft'),
     promptStatus: $('#prompt-status'),
+    unitPracticeCard: $('#unit-practice-card'),
+    unitPracticeProgress: $('#unit-practice-progress'),
+    unitPracticeIntro: $('#unit-practice-intro'),
+    unitPracticeBody: $('#unit-practice-body'),
     practiceUnit: $('#practice-unit'),
     charGrid: $('#char-grid'),
     charCount: $('#char-count'),
@@ -577,6 +581,9 @@
     poemRecord: $('#poem-record'),
     poemRecordPlay: $('#poem-record-play'),
     poemHint: $('#poem-hint'),
+    poemStudy: $('#poem-study'),
+    poemNotes: $('#poem-notes'),
+    poemTranslation: $('#poem-translation'),
     poemDictate: $('#poem-dictate'),
     poemDictation: $('#poem-dictation'),
     poemDictationProgress: $('#poem-dictation-progress'),
@@ -1541,6 +1548,16 @@
       els.poemHint.textContent = state.recite.hidden
         ? '背誦模式：點一句可以看答案；試試先背，再揭曉。'
         : '點詩句可以聽/看；按「背誦模式」隱藏詩句。';
+    }
+    if (els.poemStudy) {
+      const hasNotes = (poem.notes && poem.notes.length) || poem.translation;
+      els.poemStudy.hidden = !hasNotes;
+      if (hasNotes) {
+        if (els.poemNotes) {
+          els.poemNotes.innerHTML = (poem.notes || []).map(note => `<p>${escapeHTML(note)}</p>`).join('');
+        }
+        if (els.poemTranslation) els.poemTranslation.textContent = poem.translation || '';
+      }
     }
   }
 
@@ -2573,13 +2590,65 @@
   }
 
   function renderKeyChars(article) {
-    els.articleKeyChars.innerHTML = article.targetChars.map(ch => {
+    const targetChars = article.targetChars || [];
+    els.articleKeyChars.innerHTML = targetChars.map(ch => {
       const data = CHAR_MAP.get(ch);
       return `<button class="key-char-chip" type="button" data-char="${ch}" aria-label="生字 ${ch}，${data ? data.jyutping : ''}，點擊看解釋">
         <span class="kc-top"><b>${ch}</b><small>${data ? data.jyutping : ''}</small></span>
         <em>${data ? escapeHTML(data.meaning) : ''}</em>
       </button>`;
     }).join('');
+  }
+
+  function renderUnitPractice(article) {
+    if (!els.unitPracticeCard) return;
+    const exercises = article.unitExercises || [];
+    if (!exercises.length) {
+      els.unitPracticeCard.hidden = true;
+      els.unitPracticeBody.innerHTML = '';
+      return;
+    }
+    els.unitPracticeCard.hidden = false;
+    state.unitPractice = { articleId: article.id, answers: {}, total: exercises.length };
+    if (els.unitPracticeProgress) els.unitPracticeProgress.textContent = `0 / ${exercises.length}`;
+    if (els.unitPracticeIntro) els.unitPracticeIntro.textContent = '做完選擇題，即刻對答案。';
+    els.unitPracticeBody.innerHTML = exercises.map((item, qIndex) => `
+      <div class="unit-question" data-unit-q="${qIndex}">
+        <p><b>${qIndex + 1}.</b> ${escapeHTML(item.q)}</p>
+        <div class="unit-options">
+          ${item.options.map((option, oIndex) => `
+            <button class="option unit-option" type="button" data-unit-opt="${oIndex}">
+              <span class="opt-mark">${'ABCD'[oIndex]}</span><span>${escapeHTML(option)}</span>
+            </button>
+          `).join('')}
+        </div>
+        <p class="explanation" hidden>${escapeHTML(item.explain || '')}</p>
+      </div>
+    `).join('');
+  }
+
+  function answerUnitQuestion(qIndex, oIndex) {
+    const article = state.selectedArticle;
+    const item = article?.unitExercises?.[qIndex];
+    if (!item || state.unitPractice.answers[qIndex] !== undefined) return;
+    state.unitPractice.answers[qIndex] = oIndex;
+    const card = $(`.unit-question[data-unit-q="${qIndex}"]`);
+    if (!card) return;
+    $$('.unit-option', card).forEach((button, index) => {
+      button.disabled = true;
+      if (index === item.answer) button.classList.add('is-correct');
+      if (index === oIndex && oIndex !== item.answer) button.classList.add('is-wrong');
+    });
+    const explanation = $('.explanation', card);
+    if (explanation) explanation.hidden = false;
+    const answered = Object.keys(state.unitPractice.answers).length;
+    if (els.unitPracticeProgress) els.unitPracticeProgress.textContent = `${answered} / ${state.unitPractice.total}`;
+    if (answered === state.unitPractice.total) {
+      const score = article.unitExercises.reduce((sum, exercise, index) => (
+        sum + (state.unitPractice.answers[index] === exercise.answer ? 1 : 0)
+      ), 0);
+      if (els.unitPracticeIntro) els.unitPracticeIntro.textContent = `全部完成：答對 ${score} / ${state.unitPractice.total} 題。`;
+    }
   }
 
   function renderVocab(article) {
@@ -2699,6 +2768,9 @@
     renderArticleBody(article);
     renderVocab(article);
     renderKeyChars(article);
+    const keyFooter = els.articleKeyChars?.closest('.article-footer');
+    if (keyFooter) keyFooter.hidden = !(article.targetChars && article.targetChars.length);
+    renderUnitPractice(article);
     renderLanguageTask(article);
     renderPrompt(article);
     renderQuiz(article);
@@ -2750,7 +2822,7 @@
       { title: '讀得不錯！', note: '只差一點點，再讀一次就可以全對。' },
       { title: '讀得非常仔細！', note: '全部答對，繼續保持這份細心。' },
     ];
-    const message = messages[score] || messages[0];
+    const message = score === total ? messages[3] : messages[Math.min(score, 2)];
     els.quizResult.hidden = false;
     els.quizResult.innerHTML = `
       <div class="result-stars" aria-label="答對 ${score} 題，共 ${total} 題">${stars}</div>
@@ -3460,6 +3532,13 @@
     const practiceOption = event.target.closest('[data-practice-opt]');
     if (practiceOption) {
       answerPractice(Number(practiceOption.dataset.practiceOpt));
+      return;
+    }
+
+    const unitOption = event.target.closest('[data-unit-opt]');
+    if (unitOption) {
+      const question = unitOption.closest('[data-unit-q]');
+      if (question) answerUnitQuestion(Number(question.dataset.unitQ), Number(unitOption.dataset.unitOpt));
       return;
     }
   });

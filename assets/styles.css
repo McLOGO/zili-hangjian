@@ -1215,3 +1215,30 @@ body.no-scroll { overflow: hidden; }
   .dictation-guide-char { font-size: 46px; }
   .practice-trace-grid { width: min(100%, max(200px, calc(var(--cells) * 88px))); }
 }
+
+/* 課本單元練習 */
+.unit-practice-card {
+  grid-column: 1 / -1;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 22px 24px; box-shadow: var(--shadow-soft);
+}
+.unit-practice-card h3 { margin: 4px 0 2px; font-family: var(--font-kai); font-size: 25px; font-weight: 500; }
+.unit-practice-intro { margin: 0 0 12px; color: var(--muted); font-size: 10px; }
+.unit-question { padding: 12px 0; border-top: 1px solid var(--line); }
+.unit-question p { margin: 0 0 8px; font-size: 12px; line-height: 1.7; }
+.unit-options { display: grid; gap: 6px; }
+.unit-question .explanation { margin: 8px 0 0; }
+@media (max-width: 720px) {
+  .unit-practice-card { padding: 18px; }
+  .unit-question p { font-size: 11px; }
+}
+
+/* 古詩注釋／語譯 */
+.poem-study {
+  margin-top: 16px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--paper-deep); padding: 10px 14px;
+}
+.poem-study summary { cursor: pointer; font-size: 11px; color: var(--red-dark); font-weight: 600; }
+.poem-notes { margin-top: 8px; }
+.poem-notes p { margin: 0 0 5px; color: var(--ink-soft); font-size: 10.5px; line-height: 1.7; }
+.poem-translation { margin: 10px 0 0; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 10.5px; line-height: 1.8; }
