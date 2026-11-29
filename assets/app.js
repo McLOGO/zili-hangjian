@@ -2054,9 +2054,9 @@
       });
   }
 
-  function startPracticeTrace() {
+  function startPracticeTrace(options = {}) {
     const source = els.practiceSource?.value || 'auto';
-    const pool = practiceTracePool(source);
+    const pool = options.words?.length ? options.words.slice() : practiceTracePool(source);
     if (!pool.length) {
       showToast(source === 'custom' ? '請先加入詞語，或改用本年級詞語。' : '暫未有可描紅的詞語。');
       return;
@@ -2067,13 +2067,18 @@
     }
     if (els.practiceSession) els.practiceSession.hidden = true;
     if (els.practiceSummary) els.practiceSummary.hidden = true;
-    const words = shuffleArray(pool).slice(0, Math.min(8, pool.length));
+    const words = options.all ? shuffleArray(pool) : shuffleArray(pool).slice(0, Math.min(8, pool.length));
     state.practiceTrace = {
       words, index: 0, strokes: [], currentStroke: null,
       canvasW: 0, canvasH: 0, canvasDpr: 1, guideVisible: true,
     };
     if (els.practiceTrace) els.practiceTrace.hidden = false;
     renderPracticeTraceWord();
+  }
+
+  function openWordTrace(words, all = false) {
+    setStudyTab('practice');
+    startPracticeTrace({ words, all });
   }
 
   function renderPracticeTraceWord() {
@@ -2248,7 +2253,10 @@
               <div class="textbook-word">
                 <div class="textbook-word-top">
                   <strong>${escapeHTML(item.word)}</strong>
-                  <button class="vocab-speak" type="button" data-word="${escapeHTML(item.word)}" title="聽粵音" aria-label="聽${escapeHTML(item.word)}的粵音">${ICON_SPEAKER}</button>
+                  <span class="word-mini-actions">
+                    <button class="vocab-speak" type="button" data-word="${escapeHTML(item.word)}" title="聽粵音" aria-label="聽${escapeHTML(item.word)}的粵音">${ICON_SPEAKER}</button>
+                    <button class="word-trace-mini" type="button" data-trace-word="${escapeHTML(item.word)}" title="描紅這個詞語">描</button>
+                  </span>
                 </div>
                 <span class="jyutping">${escapeHTML(item.jyutping || '')}</span>
                 <p>${escapeHTML(item.meaning || '')}</p>
@@ -2258,9 +2266,18 @@
           <div class="textbook-actions">
             <button class="btn btn-primary btn-small" type="button" data-open-textbook-lesson="${lesson.id}">打開閱讀版</button>
             <button class="btn btn-quiet btn-small" type="button" data-open-textbook-practice="${lesson.id}">做單元練習</button>
+            <button class="btn btn-quiet btn-small" type="button" data-trace-lesson="${lesson.id}">描紅本課詞語</button>
           </div>
         </article>
       `).join('')}
+      <div class="textbook-trace-all">
+        <div>
+          <strong>P2 全部詞語描紅</strong>
+          <p>包括第四單元 30 個詞語及原有 P2 20 個詞語，共 ${gradeVocab(2).length} 個。</p>
+        </div>
+        <button class="btn btn-primary btn-small" type="button" data-trace-p2-words>開始 ${gradeVocab(2).length} 個詞語描紅</button>
+      </div>
+
       <div class="textbook-poems">
         <h3>P2 古詩 · ${poems.length} 首</h3>
         <div class="textbook-poem-list">${poems.map(poem => `<span>${escapeHTML(poem.title)}</span>`).join('')}</div>
@@ -3522,6 +3539,29 @@
     if (openPractice) {
       event.preventDefault();
       openTextbookLesson(openPractice.dataset.openTextbookPractice, true);
+      return;
+    }
+
+    const traceWord = event.target.closest('[data-trace-word]');
+    if (traceWord) {
+      event.preventDefault();
+      const word = traceWord.dataset.traceWord;
+      const item = gradeVocab(2).find(entry => entry.word === word) || { word };
+      openWordTrace([item], false);
+      return;
+    }
+
+    const traceLesson = event.target.closest('[data-trace-lesson]');
+    if (traceLesson) {
+      event.preventDefault();
+      const article = ARTICLE_MAP.get(traceLesson.dataset.traceLesson);
+      if (article?.vocab?.length) openWordTrace(article.vocab, true);
+      return;
+    }
+
+    if (event.target.closest('[data-trace-p2-words]')) {
+      event.preventDefault();
+      openWordTrace(gradeVocab(2), true);
       return;
     }
 

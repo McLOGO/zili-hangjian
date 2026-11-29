@@ -1284,3 +1284,22 @@ body.no-scroll { overflow: hidden; }
 @media (max-width: 460px) {
   .textbook-vocab-grid { grid-template-columns: 1fr; }
 }
+
+.word-mini-actions { display: inline-flex; align-items: center; gap: 4px; }
+.word-trace-mini {
+  width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line-strong);
+  background: var(--paper-deep); color: var(--ink-soft); font-size: 9px; cursor: pointer;
+  display: inline-grid; place-items: center;
+}
+.word-trace-mini:hover { background: var(--red-faint); color: var(--red-dark); border-color: #cfaeaa; }
+.textbook-trace-all {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  margin: 18px 0; padding: 16px 18px; border: 1px solid #e8d9cb; border-radius: 14px;
+  background: linear-gradient(120deg, #fffaf3, #f6eee4);
+}
+.textbook-trace-all strong { display: block; font-family: var(--font-kai); font-size: 22px; font-weight: 500; }
+.textbook-trace-all p { margin: 3px 0 0; color: var(--muted); font-size: 9.5px; }
+@media (max-width: 720px) {
+  .textbook-trace-all { flex-direction: column; align-items: flex-start; }
+  .textbook-trace-all .btn { width: 100%; justify-content: center; }
+}
