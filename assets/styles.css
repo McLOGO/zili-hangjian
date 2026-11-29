@@ -1148,7 +1148,7 @@ body.no-scroll { overflow: hidden; }
 .poem-trace-guide { display: flex; flex-direction: column; gap: 14px; }
 .poem-trace-guide .poem-trace-line {
   font-family: var(--font-kai); font-size: 30px; line-height: 1.5; letter-spacing: .08em;
-  color: #d7c3ad; user-select: none; white-space: nowrap;
+  color: #d7c3ad; user-select: none; white-space: normal; overflow-wrap: break-word;
 }
 .poem-trace-guide.is-hidden { opacity: 0; }
 #poem-trace-canvas { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }

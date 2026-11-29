@@ -1901,7 +1901,10 @@
     if (els.poemReader) els.poemReader.hidden = true;
     if (els.poemTrace) els.poemTrace.hidden = false;
     if (els.poemTraceGuideBtn) els.poemTraceGuideBtn.textContent = '隱藏範字';
-    requestAnimationFrame(resizePoemTraceCanvas);
+    requestAnimationFrame(() => {
+      resizePoemTraceCanvas();
+      setTimeout(resizePoemTraceCanvas, 250);
+    });
   }
 
   function renderPoemTraceGuide(poem) {
@@ -1914,9 +1917,8 @@
 
   function resizePoemTraceCanvas() {
     const canvas = els.poemTraceCanvas;
-    const sheet = els.poemTraceSheet;
-    if (!canvas || !sheet) return;
-    const rect = sheet.getBoundingClientRect();
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
     if (rect.width < 10 || rect.height < 10) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     state.poemTrace.canvasW = rect.width;
