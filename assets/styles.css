@@ -1338,3 +1338,12 @@ body.no-scroll { overflow: hidden; }
   background: var(--paper-deep); border-radius: 0 10px 10px 0;
   color: var(--muted); font-size: 10.5px;
 }
+
+/* English dictation is a standalone screen: hide study list and intro */
+#study-panel-english.is-dictating .mode-head { display: none; }
+#study-panel-english.is-dictating .english-word-grid { display: none !important; }
+.english-session-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding-bottom: 10px; border-bottom: 1px solid var(--line); margin-bottom: 12px;
+}
+.english-session-head h2 { margin: 3px 0 0; font-family: var(--font-kai); font-size: 28px; font-weight: 500; }

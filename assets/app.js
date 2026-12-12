@@ -544,6 +544,7 @@
     englishSpellingFeedback: $('#english-spelling-feedback'),
     englishSpellingNext: $('#english-spelling-next'),
     englishSpellingSummary: $('#english-spelling-summary'),
+    englishExit: $('#english-exit'),
     libraryJsonFile: $('#library-json-file'),
     libraryJsonStatus: $('#library-json-status'),
     dictationSource: $('#dictation-source'),
@@ -2379,6 +2380,7 @@
       try { synth.cancel(); } catch (err) { /* ignore */ }
     }
     state.english = { words: [], index: 0, score: 0, answered: false };
+    document.querySelector('#study-panel-english')?.classList.remove('is-dictating');
     if (els.englishSpellingSession) els.englishSpellingSession.hidden = true;
     if (els.englishSpellingSummary) els.englishSpellingSummary.hidden = true;
     if (els.englishWordList) els.englishWordList.hidden = false;
@@ -2392,6 +2394,7 @@
       return;
     }
     resetEnglishSpelling();
+    document.querySelector('#study-panel-english')?.classList.add('is-dictating');
     state.english = { words, index: 0, score: 0, answered: false };
     if (els.englishWordList) els.englishWordList.hidden = true;
     if (els.englishSpellingStart) els.englishSpellingStart.hidden = true;
@@ -3955,6 +3958,7 @@
   els.practiceTraceNext?.addEventListener('click', nextPracticeTrace);
   els.practiceTraceBack?.addEventListener('click', exitPracticeTrace);
   els.englishSpellingStart?.addEventListener('click', startEnglishSpelling);
+  els.englishExit?.addEventListener('click', exitEnglishSpelling);
   els.englishSpellingPlay?.addEventListener('click', () => {
     const item = state.english?.words?.[state.english.index];
     if (item) speakEnglishWord(item.id);
