@@ -415,6 +415,7 @@
     poemDictation: { poem: null, lines: [], index: 0, correct: 0, revealed: false, hintShown: false, strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1 },
     poemTrace: { poem: null, strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1, guideVisible: true },
     practiceTrace: { words: [], index: 0, strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1, guideVisible: true },
+    english: { words: [], index: 0, score: 0, answered: false },
   };
 
   const els = {
@@ -529,6 +530,20 @@
     studyPoemList: $('#study-poem-list'),
     studyStats: $('#study-stats'),
     textbookContent: $('#textbook-content'),
+    englishWordList: $('#english-word-list'),
+    englishSourceLabel: $('#english-source-label'),
+    englishSpellingStart: $('#english-spelling-start'),
+    englishSpellingSession: $('#english-spelling-session'),
+    englishSpellingProgress: $('#english-spelling-progress'),
+    englishSpellingScore: $('#english-spelling-score'),
+    englishSpellingMeaning: $('#english-spelling-meaning'),
+    englishSpellingPlay: $('#english-spelling-play'),
+    englishSpellingInput: $('#english-spelling-input'),
+    englishSpellingCheck: $('#english-spelling-check'),
+    englishSpellingReveal: $('#english-spelling-reveal'),
+    englishSpellingFeedback: $('#english-spelling-feedback'),
+    englishSpellingNext: $('#english-spelling-next'),
+    englishSpellingSummary: $('#english-spelling-summary'),
     libraryJsonFile: $('#library-json-file'),
     libraryJsonStatus: $('#library-json-status'),
     dictationSource: $('#dictation-source'),
@@ -719,6 +734,7 @@
       resetPoemDictation();
       resetPoemTrace();
       resetPracticeTrace();
+      resetEnglishSpelling();
     }
     state.view = name;
     els.views.forEach(view => view.classList.toggle('is-active', view.id === `view-${name}`));
@@ -804,6 +820,7 @@
     resetPoemDictation();
     resetPoemTrace();
     resetPracticeTrace();
+    resetEnglishSpelling();
     if (state.recite?.poem) closePoem();
     resetPoemRecording();
     state.dictation = { items: [], index: 0, correct: 0, revealed: false, strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1 };
@@ -822,10 +839,11 @@
   }
 
   function setStudyTab(tab) {
-    if (!['library', 'textbook', 'dictation', 'practice', 'recite'].includes(tab)) return;
+    if (!['library', 'textbook', 'english', 'dictation', 'practice', 'recite'].includes(tab)) return;
     resetPoemDictation();
     resetPoemTrace();
     resetPracticeTrace();
+    resetEnglishSpelling();
     if (tab !== 'recite') {
       stopPoemAudio();
       if (state.recite?.recorder) resetPoemRecording();
@@ -841,6 +859,7 @@
     });
     if (tab === 'library') renderLibrary();
     if (tab === 'textbook') renderTextbook();
+    if (tab === 'english') renderEnglish();
     if (tab === 'recite') renderPoemLibrary();
     if (tab === 'dictation') {
       updateStudySourceLabels();
@@ -2223,68 +2242,77 @@
   function renderTextbook() {
     const wrap = els.textbookContent;
     if (!wrap) return;
-    const unit = DATA.meta?.textbookUnit;
-    const lessonIds = unit?.lessons || ['p2-u4-l11', 'p2-u4-l12'];
-    const lessons = lessonIds.map(id => ARTICLE_MAP.get(id)).filter(Boolean);
-    const poems = (DATA.poems || []).filter(poem => poem.textbook && poem.grade === 2);
-    if (!lessons.length) {
-      wrap.innerHTML = '<p class="library-empty">暫未找到第四單元課文。</p>';
-      return;
-    }
-    wrap.innerHTML = `
-      <div class="page-head" style="margin-bottom:14px">
+    const units = DATA.meta?.textbookUnits || [
+      { grade: 2, unit: 4, title: '第四單元', lessons: ['p2-u4-l11', 'p2-u4-l12'] },
+    ];
+    let html = `
+      <div class="page-head" style="margin-bottom:18px">
         <div>
-          <span class="eyebrow">P2 第四單元</span>
+          <span class="eyebrow">哥哥 · 弟弟的課本</span>
           <h1 style="font-size:40px">課文 · 生字詞 · 練習</h1>
-          <p>呢兩篇係你提供嘅第四單元課文。可以喺呢度直接睇課文和全部生字詞，或者打開閱讀版聽粵語、做練習。</p>
+          <p>P4 第六單元同 P2 第四單元課文集中在這裏；可以睇全文、聽粵語、描紅生字詞，或者打開閱讀版做練習。</p>
         </div>
-      </div>
-      ${lessons.map(lesson => `
-        <article class="textbook-lesson">
-          <div class="textbook-lesson-head">
-            <span class="lesson-no">第 ${lesson.lesson || ''} 課</span>
-            <h2>${escapeHTML(lesson.title)}</h2>
-            <p>${escapeHTML(lesson.blurb || '')}</p>
+      </div>`;
+    units.forEach(unit => {
+      const lessons = (unit.lessons || []).map(id => ARTICLE_MAP.get(id)).filter(Boolean);
+      if (!lessons.length) return;
+      const poems = (DATA.poems || []).filter(poem => poem.textbook && poem.grade === unit.grade);
+      const gradeWords = gradeVocab(unit.grade);
+      html += `
+        <section class="textbook-unit-block">
+          <div class="textbook-unit-head">
+            <span class="eyebrow">${gradeLabel(unit.grade)} · ${unit.title}</span>
+            <h2>${unit.grade === 4 ? '哥哥' : '弟弟'}的課本</h2>
           </div>
-          <div class="textbook-text">${lesson.paragraphs.map(p => `<p>${escapeHTML(p)}</p>`).join('')}</div>
-          <div class="textbook-vocab-head"><span>本文生字詞</span><span>${lesson.vocab.length} 個</span></div>
-          <div class="textbook-vocab-grid">
-            ${lesson.vocab.map(item => `
-              <div class="textbook-word">
-                <div class="textbook-word-top">
-                  <strong>${escapeHTML(item.word)}</strong>
-                  <span class="word-mini-actions">
-                    <button class="vocab-speak" type="button" data-word="${escapeHTML(item.word)}" title="聽粵音" aria-label="聽${escapeHTML(item.word)}的粵音">${ICON_SPEAKER}</button>
-                    <button class="word-trace-mini" type="button" data-trace-word="${escapeHTML(item.word)}" title="描紅這個詞語">描</button>
-                  </span>
-                </div>
-                <span class="jyutping">${escapeHTML(item.jyutping || '')}</span>
-                <p>${escapeHTML(item.meaning || '')}</p>
+          ${lessons.map(lesson => `
+            <article class="textbook-lesson">
+              <div class="textbook-lesson-head">
+                <span class="lesson-no">第 ${lesson.lesson || ''} 課</span>
+                <h2>${escapeHTML(lesson.title)}</h2>
+                <p>${escapeHTML(lesson.blurb || '')}</p>
               </div>
-            `).join('')}
+              <div class="textbook-text">${lesson.paragraphs.map(p => `<p>${escapeHTML(p)}</p>`).join('')}</div>
+              <div class="textbook-vocab-head"><span>本文生字詞</span><span>${lesson.vocab.length} 個</span></div>
+              <div class="textbook-vocab-grid">
+                ${lesson.vocab.map(item => `
+                  <div class="textbook-word">
+                    <div class="textbook-word-top">
+                      <strong>${escapeHTML(item.word)}</strong>
+                      <span class="word-mini-actions">
+                        <button class="vocab-speak" type="button" data-word="${escapeHTML(item.word)}" title="聽粵音" aria-label="聽${escapeHTML(item.word)}的粵音">${ICON_SPEAKER}</button>
+                        <button class="word-trace-mini" type="button" data-trace-word="${escapeHTML(item.word)}" title="描紅這個詞語">描</button>
+                      </span>
+                    </div>
+                    <span class="jyutping">${escapeHTML(item.jyutping || '')}</span>
+                    <p>${escapeHTML(item.meaning || '')}</p>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="textbook-actions">
+                <button class="btn btn-primary btn-small" type="button" data-open-textbook-lesson="${lesson.id}">打開閱讀版</button>
+                <button class="btn btn-quiet btn-small" type="button" data-open-textbook-practice="${lesson.id}">做單元練習</button>
+                <button class="btn btn-quiet btn-small" type="button" data-trace-lesson="${lesson.id}">描紅本課詞語</button>
+              </div>
+            </article>
+          `).join('')}
+          <div class="textbook-trace-all">
+            <div>
+              <strong>${gradeLabel(unit.grade)} 全部詞語描紅</strong>
+              <p>包括本單元課文詞語及原有 ${gradeLabel(unit.grade)} 詞語，共 ${gradeWords.length} 個。</p>
+            </div>
+            <button class="btn btn-primary btn-small" type="button" data-trace-grade="${unit.grade}">開始 ${gradeWords.length} 個詞語描紅</button>
           </div>
-          <div class="textbook-actions">
-            <button class="btn btn-primary btn-small" type="button" data-open-textbook-lesson="${lesson.id}">打開閱讀版</button>
-            <button class="btn btn-quiet btn-small" type="button" data-open-textbook-practice="${lesson.id}">做單元練習</button>
-            <button class="btn btn-quiet btn-small" type="button" data-trace-lesson="${lesson.id}">描紅本課詞語</button>
-          </div>
-        </article>
-      `).join('')}
-      <div class="textbook-trace-all">
-        <div>
-          <strong>P2 全部詞語描紅</strong>
-          <p>包括第四單元 30 個詞語及原有 P2 20 個詞語，共 ${gradeVocab(2).length} 個。</p>
-        </div>
-        <button class="btn btn-primary btn-small" type="button" data-trace-p2-words>開始 ${gradeVocab(2).length} 個詞語描紅</button>
-      </div>
-
-      <div class="textbook-poems">
-        <h3>P2 古詩 · ${poems.length} 首</h3>
-        <div class="textbook-poem-list">${poems.map(poem => `<span>${escapeHTML(poem.title)}</span>`).join('')}</div>
-        <button class="btn btn-primary btn-small" type="button" data-study-jump="recite">去背誦、默寫、描字</button>
-      </div>
-      <p class="textbook-source">教材按家長提供之 P2 第四單元課本整理；課文、詞語及練習版權屬原出版社。</p>
-    `;
+          ${poems.length ? `
+            <div class="textbook-poems">
+              <h3>${gradeLabel(unit.grade)} 古詩 · ${poems.length} 首</h3>
+              <div class="textbook-poem-list">${poems.map(poem => `<span>${escapeHTML(poem.title)}</span>`).join('')}</div>
+              <button class="btn btn-primary btn-small" type="button" data-study-poems="${unit.grade}">去背誦、默寫、描字</button>
+            </div>
+          ` : ''}
+        </section>`;
+    });
+    html += '<p class="textbook-source">教材按家長提供之 P4 第六單元、P2 第四單元課本及古詩補充教材整理；課文、詞語、練習及課本注釋版權屬原出版社。</p>';
+    wrap.innerHTML = html;
   }
 
   function openTextbookLesson(lessonId, practice = false) {
@@ -2296,6 +2324,177 @@
       const target = practice ? document.querySelector('#unit-practice-card') : document.querySelector('.article-card');
       target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
+  }
+
+  /* ---------------------------------------------------------
+     P2 English spelling
+     --------------------------------------------------------- */
+  function englishWordById(id) {
+    return (DATA.englishWords || []).find(item => item.id === id);
+  }
+
+  function speakEnglishTTS(text) {
+    if (!synth) {
+      showToast('此瀏覽器未能提供英文語音，建議使用 Chrome 或 Safari。');
+      return;
+    }
+    try { synth.cancel(); } catch (err) { /* ignore */ }
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'en-GB';
+    utter.rate = 0.82;
+    const voice = synth.getVoices().find(v => /^en[-_]GB/i.test(v.lang)) || synth.getVoices().find(v => /^en[-_]/i.test(v.lang));
+    if (voice) utter.voice = voice;
+    synth.speak(utter);
+  }
+
+  function speakEnglishWord(id) {
+    const item = englishWordById(id);
+    if (!item) return;
+    stopAudio();
+    if (synth) {
+      try { synth.cancel(); } catch (err) { /* ignore */ }
+    }
+    if (playAudio(`assets/audio/english/${item.id}.mp3?v=1`, {
+      onerror: () => speakEnglishTTS(item.word),
+    })) return;
+    speakEnglishTTS(item.word);
+  }
+
+  function renderEnglish() {
+    if (!els.englishWordList) return;
+    const words = DATA.englishWords || [];
+    if (els.englishSourceLabel) els.englishSourceLabel.textContent = `P2 Unit 3 Spelling · ${words.length} 個英文生字：聽讀音，串出正確串法。`;
+    els.englishWordList.innerHTML = words.map(item => `
+      <div class="english-word-card">
+        <strong>${escapeHTML(item.word)}</strong>
+        <span>${escapeHTML(item.meaning)}</span>
+        <button class="icon-btn english-speak" type="button" data-english-word="${item.id}" title="聽英文讀音" aria-label="聽 ${escapeHTML(item.word)} 的英文讀音">${ICON_SPEAKER}</button>
+      </div>
+    `).join('');
+  }
+
+  function resetEnglishSpelling() {
+    stopAudio();
+    if (synth) {
+      try { synth.cancel(); } catch (err) { /* ignore */ }
+    }
+    state.english = { words: [], index: 0, score: 0, answered: false };
+    if (els.englishSpellingSession) els.englishSpellingSession.hidden = true;
+    if (els.englishSpellingSummary) els.englishSpellingSummary.hidden = true;
+  }
+
+  function startEnglishSpelling() {
+    const words = shuffleArray(DATA.englishWords || []).slice(0, 10);
+    if (!words.length) {
+      showToast('暫未找到英文生字。');
+      return;
+    }
+    resetEnglishSpelling();
+    state.english = { words, index: 0, score: 0, answered: false };
+    if (els.englishSpellingSummary) els.englishSpellingSummary.hidden = true;
+    if (els.englishSpellingSession) els.englishSpellingSession.hidden = false;
+    renderEnglishSpelling();
+  }
+
+  function renderEnglishSpelling() {
+    const eng = state.english;
+    if (!eng?.words?.length) return;
+    if (eng.index >= eng.words.length) {
+      finishEnglishSpelling();
+      return;
+    }
+    const item = eng.words[eng.index];
+    eng.answered = false;
+    if (els.englishSpellingProgress) els.englishSpellingProgress.textContent = `${eng.index + 1} / ${eng.words.length}`;
+    if (els.englishSpellingScore) els.englishSpellingScore.textContent = `${eng.score} 分`;
+    if (els.englishSpellingMeaning) els.englishSpellingMeaning.textContent = item.meaning;
+    if (els.englishSpellingInput) {
+      els.englishSpellingInput.value = '';
+      els.englishSpellingInput.disabled = false;
+      els.englishSpellingInput.focus();
+    }
+    if (els.englishSpellingFeedback) {
+      els.englishSpellingFeedback.hidden = true;
+      els.englishSpellingFeedback.textContent = '';
+    }
+    if (els.englishSpellingNext) els.englishSpellingNext.hidden = true;
+    if (els.englishSpellingReveal) els.englishSpellingReveal.hidden = false;
+    if (els.englishSpellingCheck) els.englishSpellingCheck.disabled = false;
+    els.englishSpellingSession?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function normalizeEnglish(value) {
+    return String(value || '').toLowerCase().trim().replace(/\s+/g, ' ');
+  }
+
+  function checkEnglishSpelling() {
+    const eng = state.english;
+    const item = eng?.words?.[eng.index];
+    if (!item || eng.answered) return;
+    const input = normalizeEnglish(els.englishSpellingInput?.value);
+    if (!input) {
+      showToast('請先串出英文生字。');
+      return;
+    }
+    const correct = input === normalizeEnglish(item.word);
+    if (correct) eng.score += 1;
+    eng.answered = true;
+    if (els.englishSpellingScore) els.englishSpellingScore.textContent = `${eng.score} 分`;
+    if (els.englishSpellingInput) els.englishSpellingInput.disabled = true;
+    if (els.englishSpellingCheck) els.englishSpellingCheck.disabled = true;
+    if (els.englishSpellingReveal) els.englishSpellingReveal.hidden = true;
+    if (els.englishSpellingFeedback) {
+      els.englishSpellingFeedback.hidden = false;
+      els.englishSpellingFeedback.textContent = correct
+        ? `答對了！${item.word} — ${item.meaning}`
+        : `正確答案：${item.word} — ${item.meaning}`;
+    }
+    if (els.englishSpellingNext) els.englishSpellingNext.hidden = false;
+  }
+
+  function revealEnglishSpelling() {
+    const eng = state.english;
+    const item = eng?.words?.[eng.index];
+    if (!item || eng.answered) return;
+    eng.answered = true;
+    if (els.englishSpellingInput) els.englishSpellingInput.disabled = true;
+    if (els.englishSpellingCheck) els.englishSpellingCheck.disabled = true;
+    if (els.englishSpellingReveal) els.englishSpellingReveal.hidden = true;
+    if (els.englishSpellingFeedback) {
+      els.englishSpellingFeedback.hidden = false;
+      els.englishSpellingFeedback.textContent = `答案：${item.word} — ${item.meaning}`;
+    }
+    if (els.englishSpellingNext) els.englishSpellingNext.hidden = false;
+  }
+
+  function nextEnglishSpelling() {
+    const eng = state.english;
+    if (!eng?.words?.length) return;
+    eng.index += 1;
+    renderEnglishSpelling();
+  }
+
+  function finishEnglishSpelling() {
+    const eng = state.english;
+    const total = eng?.words?.length || 0;
+    const score = eng?.score || 0;
+    if (els.englishSpellingSession) els.englishSpellingSession.hidden = true;
+    if (els.englishSpellingSummary) {
+      els.englishSpellingSummary.hidden = false;
+      els.englishSpellingSummary.innerHTML = `
+        <strong>英文默書完成</strong>
+        <p>共 ${total} 題，答對 ${score} 題。${score === total ? '全部正確，spelling 好叻！' : '再默一次，記住容易串錯的字。'}</p>
+        <div class="dictation-actions">
+          <button class="btn btn-primary btn-small" type="button" data-english-again>再默一次</button>
+          <button class="btn btn-quiet btn-small" type="button" data-english-back>返回字詞表</button>
+        </div>
+      `;
+    }
+  }
+
+  function exitEnglishSpelling() {
+    resetEnglishSpelling();
+    renderEnglish();
   }
 
   /* ---------------------------------------------------------
@@ -3559,9 +3758,42 @@
       return;
     }
 
+    const traceGrade = event.target.closest('[data-trace-grade]');
+    if (traceGrade) {
+      event.preventDefault();
+      const grade = Number(traceGrade.dataset.traceGrade);
+      openWordTrace(gradeVocab(grade), true);
+      return;
+    }
+
+    const studyPoems = event.target.closest('[data-study-poems]');
+    if (studyPoems) {
+      event.preventDefault();
+      const grade = Number(studyPoems.dataset.studyPoems);
+      setProfile(grade === 4 ? 'p4' : 'p2');
+      setStudyTab('recite');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     if (event.target.closest('[data-trace-p2-words]')) {
       event.preventDefault();
       openWordTrace(gradeVocab(2), true);
+      return;
+    }
+
+    const englishWord = event.target.closest('[data-english-word]');
+    if (englishWord) {
+      event.preventDefault();
+      speakEnglishWord(englishWord.dataset.englishWord);
+      return;
+    }
+    if (event.target.closest('[data-english-again]')) {
+      startEnglishSpelling();
+      return;
+    }
+    if (event.target.closest('[data-english-back]')) {
+      exitEnglishSpelling();
       return;
     }
 
@@ -3716,6 +3948,21 @@
   els.practiceTraceClear?.addEventListener('click', clearPracticeTraceStrokes);
   els.practiceTraceNext?.addEventListener('click', nextPracticeTrace);
   els.practiceTraceBack?.addEventListener('click', exitPracticeTrace);
+  els.englishSpellingStart?.addEventListener('click', startEnglishSpelling);
+  els.englishSpellingPlay?.addEventListener('click', () => {
+    const item = state.english?.words?.[state.english.index];
+    if (item) speakEnglishWord(item.id);
+  });
+  els.englishSpellingCheck?.addEventListener('click', checkEnglishSpelling);
+  els.englishSpellingReveal?.addEventListener('click', revealEnglishSpelling);
+  els.englishSpellingNext?.addEventListener('click', nextEnglishSpelling);
+  els.englishSpellingInput?.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (!state.english?.answered) checkEnglishSpelling();
+      else nextEnglishSpelling();
+    }
+  });
 
   if (els.practiceTraceCanvas) {
     els.practiceTraceCanvas.addEventListener('pointerdown', event => {
@@ -3886,6 +4133,7 @@
       resetPoemDictation();
       resetPoemTrace();
       resetPracticeTrace();
+      resetEnglishSpelling();
       if (synth) {
         try { synth.cancel(); } catch (err) { /* ignore */ }
       }
