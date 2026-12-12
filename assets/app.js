@@ -2381,6 +2381,8 @@
     state.english = { words: [], index: 0, score: 0, answered: false };
     if (els.englishSpellingSession) els.englishSpellingSession.hidden = true;
     if (els.englishSpellingSummary) els.englishSpellingSummary.hidden = true;
+    if (els.englishWordList) els.englishWordList.hidden = false;
+    if (els.englishSpellingStart) els.englishSpellingStart.hidden = false;
   }
 
   function startEnglishSpelling() {
@@ -2391,6 +2393,8 @@
     }
     resetEnglishSpelling();
     state.english = { words, index: 0, score: 0, answered: false };
+    if (els.englishWordList) els.englishWordList.hidden = true;
+    if (els.englishSpellingStart) els.englishSpellingStart.hidden = true;
     if (els.englishSpellingSummary) els.englishSpellingSummary.hidden = true;
     if (els.englishSpellingSession) els.englishSpellingSession.hidden = false;
     renderEnglishSpelling();
@@ -2479,6 +2483,8 @@
     const total = eng?.words?.length || 0;
     const score = eng?.score || 0;
     if (els.englishSpellingSession) els.englishSpellingSession.hidden = true;
+    if (els.englishWordList) els.englishWordList.hidden = true;
+    if (els.englishSpellingStart) els.englishSpellingStart.hidden = true;
     if (els.englishSpellingSummary) {
       els.englishSpellingSummary.hidden = false;
       els.englishSpellingSummary.innerHTML = `

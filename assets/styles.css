@@ -1332,3 +1332,9 @@ body.no-scroll { overflow: hidden; }
 .textbook-unit-block { margin-bottom: 30px; }
 .textbook-unit-head { padding: 6px 0 14px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
 .textbook-unit-head h2 { margin: 4px 0 0; font-family: var(--font-kai); font-size: 33px; font-weight: 500; }
+
+.english-dictation-note {
+  margin: 0 0 8px; padding: 9px 12px; border-left: 2px solid #d9b3ad;
+  background: var(--paper-deep); border-radius: 0 10px 10px 0;
+  color: var(--muted); font-size: 10.5px;
+}
