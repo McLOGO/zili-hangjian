@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fbf7ef">
-  <meta name="description" content="字裏行間：澳門小學 P1–P6 中文學習站，提供 120 個生字描紅、自然粵語讀音、28 篇文章、27 首古詩、P2 英文默書，以及默寫、詞語練習、描紅和背誦功能。">
+  <meta name="description" content="字裏行間：澳門小學 P1–P6 中文學習站，提供 120 個生字描紅、自然粵語讀音、28 篇文章、27 首古詩、P2/P4 英文默書，以及默寫、詞語練習、描紅和背誦功能。">
   <title>字裏行間 · 澳門小學中文學習站</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23b23a34'/%3E%3Ctext x='32' y='45' font-size='40' text-anchor='middle' fill='white' font-family='serif'%3E%E5%AD%97%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="assets/styles.css?v=20261213b">
+  <link rel="stylesheet" href="assets/styles.css?v=20261213d">
 </head>
 <body>
   <a class="skip-link" href="#main">跳至主要內容</a>
@@ -173,7 +173,7 @@
           </div>
           <div class="home-study-actions">
             <button class="btn btn-quiet btn-small" type="button" data-study-jump="textbook">P4/P2 課本</button>
-            <button class="btn btn-quiet btn-small" type="button" data-study-jump="english">P2 英文默書</button>
+            <button class="btn btn-quiet btn-small" type="button" data-study-jump="english">英文默書</button>
             <a class="btn btn-primary btn-small" href="#study" data-nav="study">入我的學習</a>
           </div>
         </div>
@@ -318,15 +318,25 @@
         <div class="study-panel" id="study-panel-english">
           <section class="study-mode-card">
             <div class="mode-head">
-              <div><span class="eyebrow">P2 英文默書</span><h2>Unit 3 Spelling</h2><p id="english-source-label">20 個英文生字：聽讀音，串出正確串法。</p></div>
+              <div><span class="eyebrow">P2 / P4 英文默書</span><h2>English Spelling</h2><p id="english-source-label">20 個英文生字：聽讀音，串出正確串法。</p></div>
               <div class="mode-controls">
+                <select id="english-pack-select" aria-label="英文默書範圍"></select>
                 <button class="btn btn-primary" type="button" id="english-spelling-start">開始默書</button>
               </div>
             </div>
             <div class="english-word-grid" id="english-word-list"></div>
+            <div class="english-paragraph" id="english-paragraph" hidden>
+              <div class="section-mini-head"><span class="info-label">Spelling paragraph</span><span>聽段落／朗讀</span></div>
+              <p class="english-paragraph-text" id="english-paragraph-text"></p>
+              <p class="english-paragraph-hint">可以聽段落，按「遮蓋段落」練習默寫，寫完再顯示核對。</p>
+              <div class="english-paragraph-actions">
+                <button class="btn btn-quiet btn-small" type="button" id="english-paragraph-play">聽段落</button>
+                <button class="btn btn-quiet btn-small" type="button" id="english-paragraph-toggle">遮蓋段落</button>
+              </div>
+            </div>
             <div class="english-spelling" id="english-spelling-session" hidden>
               <div class="english-session-head">
-                <div><span class="eyebrow">英文默書</span><h2>Unit 3 Spelling</h2></div>
+                <div><span class="eyebrow">英文默書</span><h2 id="english-session-title">Unit 3 Spelling</h2></div>
                 <button class="btn btn-quiet btn-small" type="button" id="english-exit">退出默書</button>
               </div>
               <p class="english-dictation-note">默書模式：字詞表已隱藏，專心聽讀音串字。</p>
@@ -834,8 +844,8 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="assets/hanzi-writer.min.js"></script>
-  <script src="data.js?v=20261213b"></script>
-  <script src="extra.js?v=20261213b"></script>
-  <script src="assets/app.js?v=20261213b"></script>
+  <script src="data.js?v=20261213d"></script>
+  <script src="extra.js?v=20261213d"></script>
+  <script src="assets/app.js?v=20261213d"></script>
 </body>
 </html>

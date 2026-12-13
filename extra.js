@@ -1853,6 +1853,307 @@
     "lesson": 20
   }
 ];
+  data.englishPacks = [
+  {
+    "id": "p2-u3",
+    "grade": 2,
+    "title": "P2 Unit 3 Spelling",
+    "words": [
+      {
+        "id": "clown",
+        "word": "clown",
+        "meaning": "小丑",
+        "unit": 3,
+        "grade": 2
+      },
+      {
+        "id": "pop-star",
+        "word": "pop star",
+        "meaning": "流行歌手",
+        "unit": 3,
+        "grade": 2
+      },
+      {
+        "id": "treasure",
+        "word": "treasure",
+        "meaning": "寶藏",
+        "unit": 3,
+        "grade": 2
+      },
+      {
+        "id": "pirate",
+        "word": "pirate",
+        "meaning": "海盜",
+        "unit": 3,
+        "grade": 2
+      },
+      {
+        "id": "dentist",
+        "word": "dentist",
+        "meaning": "牙醫",
+        "unit": 3,
+        "grade": 2
+      },
+      {
+        "id": "nurse",
+        "word": "nurse",
+        "meaning": "護士",
+        "unit": 3,
+        "grade": 2
+      },
+      {
+        "id": "doctor",
+        "word": "doctor",
+        "meaning": "醫生",
+        "unit": 3,
+        "grade": 2
+      },
+      {
+        "id": "surprise",
+        "word": "surprise",
+        "meaning": "驚喜；意外",
+        "unit": 3,
+        "grade": 2
+      },
+      {
+        "id": "police-officer",
+        "word": "police officer",
+        "meaning": "警察",
+        "unit": 3,
+        "grade": 2
+      },
+      {
+        "id": "firefighter",
+        "word": "firefighter",
+        "meaning": "消防員",
+        "unit": 3,
+        "grade": 2
+      },
+      {
+        "id": "straight",
+        "word": "straight",
+        "meaning": "直的",
+        "unit": 3,
+        "grade": 2
+      },
+      {
+        "id": "curly",
+        "word": "curly",
+        "meaning": "鬈曲的",
+        "unit": 3,
+        "grade": 2
+      },
+      {
+        "id": "moustache",
+        "word": "moustache",
+        "meaning": "小鬍子",
+        "unit": 3,
+        "grade": 2
+      },
+      {
+        "id": "beard",
+        "word": "beard",
+        "meaning": "鬍鬚",
+        "unit": 3,
+        "grade": 2
+      },
+      {
+        "id": "fair",
+        "word": "fair",
+        "meaning": "淺色的（頭髮）",
+        "unit": 3,
+        "grade": 2
+      },
+      {
+        "id": "blonde",
+        "word": "blonde",
+        "meaning": "金髮的",
+        "unit": 3,
+        "grade": 2
+      },
+      {
+        "id": "costume",
+        "word": "costume",
+        "meaning": "戲服；服裝",
+        "unit": 3,
+        "grade": 2
+      },
+      {
+        "id": "scarecrow",
+        "word": "scarecrow",
+        "meaning": "稻草人",
+        "unit": 3,
+        "grade": 2
+      },
+      {
+        "id": "birthday",
+        "word": "birthday",
+        "meaning": "生日",
+        "unit": 3,
+        "grade": 2
+      },
+      {
+        "id": "superhero",
+        "word": "superhero",
+        "meaning": "超級英雄",
+        "unit": 3,
+        "grade": 2
+      }
+    ],
+    "paragraph": null
+  },
+  {
+    "id": "p4-checkpoint2",
+    "grade": 4,
+    "title": "P4 Spelling Checkpoint 2 (Unit 3)",
+    "words": [
+      {
+        "id": "team",
+        "word": "team",
+        "meaning": "隊伍；球隊",
+        "unit": 3,
+        "grade": 4
+      },
+      {
+        "id": "score",
+        "word": "score",
+        "meaning": "分數；得分",
+        "unit": 3,
+        "grade": 4
+      },
+      {
+        "id": "match",
+        "word": "match",
+        "meaning": "比賽",
+        "unit": 3,
+        "grade": 4
+      },
+      {
+        "id": "prize",
+        "word": "prize",
+        "meaning": "獎品",
+        "unit": 3,
+        "grade": 4
+      },
+      {
+        "id": "volleyball",
+        "word": "volleyball",
+        "meaning": "排球",
+        "unit": 3,
+        "grade": 4
+      },
+      {
+        "id": "stadium",
+        "word": "stadium",
+        "meaning": "體育場",
+        "unit": 3,
+        "grade": 4
+      },
+      {
+        "id": "puzzle",
+        "word": "puzzle",
+        "meaning": "拼圖；謎題",
+        "unit": 3,
+        "grade": 4
+      },
+      {
+        "id": "quiz",
+        "word": "quiz",
+        "meaning": "小測驗",
+        "unit": 3,
+        "grade": 4
+      },
+      {
+        "id": "chess",
+        "word": "chess",
+        "meaning": "國際象棋",
+        "unit": 3,
+        "grade": 4
+      },
+      {
+        "id": "brazil",
+        "word": "Brazil",
+        "meaning": "巴西",
+        "unit": 3,
+        "grade": 4
+      },
+      {
+        "id": "musician",
+        "word": "musician",
+        "meaning": "音樂家",
+        "unit": 3,
+        "grade": 4
+      },
+      {
+        "id": "concert",
+        "word": "concert",
+        "meaning": "音樂會",
+        "unit": 3,
+        "grade": 4
+      },
+      {
+        "id": "instrument",
+        "word": "instrument",
+        "meaning": "樂器",
+        "unit": 3,
+        "grade": 4
+      },
+      {
+        "id": "whistle",
+        "word": "whistle",
+        "meaning": "哨子；吹哨",
+        "unit": 3,
+        "grade": 4
+      },
+      {
+        "id": "tune",
+        "word": "tune",
+        "meaning": "曲調",
+        "unit": 3,
+        "grade": 4
+      },
+      {
+        "id": "confident",
+        "word": "confident",
+        "meaning": "有自信的",
+        "unit": 3,
+        "grade": 4
+      },
+      {
+        "id": "different",
+        "word": "different",
+        "meaning": "不同的",
+        "unit": 3,
+        "grade": 4
+      },
+      {
+        "id": "excitement",
+        "word": "excitement",
+        "meaning": "興奮",
+        "unit": 3,
+        "grade": 4
+      },
+      {
+        "id": "competition",
+        "word": "competition",
+        "meaning": "比賽；競爭",
+        "unit": 3,
+        "grade": 4
+      },
+      {
+        "id": "festival",
+        "word": "festival",
+        "meaning": "節日",
+        "unit": 3,
+        "grade": 4
+      }
+    ],
+    "paragraph": {
+      "audioId": "p4-checkpoint2-paragraph",
+      "text": "My dad wanted my big brother to be a professional football player, but he didn’t like training. I loved football and when I played I felt happy and I forgot about everything around me. My mum said, ‘Football isn’t for girls.’ The boys at school didn’t want to play with a girl either, but when they saw I was good, they picked me for their team. One day a teacher told me about a football team just for girls. They were amazing."
+    }
+  }
+];
   data.englishWords = [
   {
     "id": "clown",
@@ -1999,7 +2300,7 @@
   if (tixilin) tixilin.textbook = true;
   data.meta.articleCount = data.articles.length;
   data.meta.poemCount = data.poems.length;
-  data.meta.englishCount = data.englishWords.length;
+  data.meta.englishCount = data.englishPacks.reduce((n, p) => n + p.words.length, 0);
   data.meta.textbookUnits = [
     { grade: 4, unit: 6, title: '第六單元', lessons: ['p4-u6-l19', 'p4-u6-l20'] },
     { grade: 2, unit: 4, title: '第四單元', lessons: ['p2-u4-l11', 'p2-u4-l12'] }

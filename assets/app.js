@@ -416,6 +416,7 @@
     poemTrace: { poem: null, strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1, guideVisible: true },
     practiceTrace: { words: [], index: 0, strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1, guideVisible: true },
     english: { words: [], index: 0, score: 0, answered: false },
+    englishPackId: null,
   };
 
   const els = {
@@ -531,6 +532,12 @@
     studyStats: $('#study-stats'),
     textbookContent: $('#textbook-content'),
     englishWordList: $('#english-word-list'),
+    englishPackSelect: $('#english-pack-select'),
+    englishParagraph: $('#english-paragraph'),
+    englishParagraphText: $('#english-paragraph-text'),
+    englishParagraphPlay: $('#english-paragraph-play'),
+    englishParagraphToggle: $('#english-paragraph-toggle'),
+    englishSessionTitle: $('#english-session-title'),
     englishSourceLabel: $('#english-source-label'),
     englishSpellingStart: $('#english-spelling-start'),
     englishSpellingSession: $('#english-spelling-session'),
@@ -822,6 +829,7 @@
     resetPoemTrace();
     resetPracticeTrace();
     resetEnglishSpelling();
+    state.englishPackId = null;
     if (state.recite?.poem) closePoem();
     resetPoemRecording();
     state.dictation = { items: [], index: 0, correct: 0, revealed: false, strokes: [], currentStroke: null, canvasW: 0, canvasH: 0, canvasDpr: 1 };
@@ -2330,8 +2338,20 @@
   /* ---------------------------------------------------------
      P2 English spelling
      --------------------------------------------------------- */
+  function englishPacks() {
+    return DATA.englishPacks || [];
+  }
+
+  function currentEnglishPack() {
+    const packs = englishPacks();
+    return packs.find(pack => pack.id === state.englishPackId)
+      || packs.find(pack => pack.grade === currentProfile().grade)
+      || packs[0]
+      || null;
+  }
+
   function englishWordById(id) {
-    return (DATA.englishWords || []).find(item => item.id === id);
+    return (currentEnglishPack()?.words || []).find(item => item.id === id);
   }
 
   function speakEnglishTTS(text) {
@@ -2361,10 +2381,45 @@
     speakEnglishTTS(item.word);
   }
 
+  function speakEnglishParagraph() {
+    const pack = currentEnglishPack();
+    const paragraph = pack?.paragraph;
+    if (!paragraph) return;
+    stopAudio();
+    if (synth) {
+      try { synth.cancel(); } catch (err) { /* ignore */ }
+    }
+    if (playAudio(`assets/audio/english/${paragraph.audioId}.mp3?v=1`, {
+      onerror: () => speakEnglishTTS(paragraph.text),
+    })) return;
+    speakEnglishTTS(paragraph.text);
+  }
+
+  function toggleEnglishParagraph() {
+    if (!els.englishParagraphText) return;
+    const hidden = els.englishParagraphText.classList.toggle('is-hidden');
+    if (els.englishParagraphToggle) els.englishParagraphToggle.textContent = hidden ? '顯示段落' : '遮蓋段落';
+  }
+
   function renderEnglish() {
     if (!els.englishWordList) return;
-    const words = DATA.englishWords || [];
-    if (els.englishSourceLabel) els.englishSourceLabel.textContent = `P2 Unit 3 Spelling · ${words.length} 個英文生字：聽讀音，串出正確串法。`;
+    const packs = englishPacks();
+    const grade = currentProfile().grade;
+    const pack = packs.find(item => item.id === state.englishPackId)
+      || packs.find(item => item.grade === grade)
+      || packs[0];
+    if (!pack) {
+      els.englishWordList.innerHTML = '<p class="library-empty">暫未找到英文生字。</p>';
+      return;
+    }
+    state.englishPackId = pack.id;
+    const words = pack.words || [];
+    if (els.englishPackSelect) {
+      els.englishPackSelect.innerHTML = packs.map(item => `<option value="${item.id}">${item.grade === 4 ? 'P4' : 'P2'} · ${escapeHTML(item.title)}（${item.words.length}）</option>`).join('');
+      els.englishPackSelect.value = pack.id;
+    }
+    if (els.englishSessionTitle) els.englishSessionTitle.textContent = pack.title;
+    if (els.englishSourceLabel) els.englishSourceLabel.textContent = `${pack.title} · ${words.length} 個英文生字：聽讀音，串出正確串法。`;
     els.englishWordList.innerHTML = words.map(item => `
       <div class="english-word-card">
         <strong>${escapeHTML(item.word)}</strong>
@@ -2372,6 +2427,17 @@
         <button class="icon-btn english-speak" type="button" data-english-word="${item.id}" title="聽英文讀音" aria-label="聽 ${escapeHTML(item.word)} 的英文讀音">${ICON_SPEAKER}</button>
       </div>
     `).join('');
+    if (els.englishParagraph) {
+      const paragraph = pack.paragraph;
+      els.englishParagraph.hidden = !paragraph;
+      if (paragraph) {
+        if (els.englishParagraphText) {
+          els.englishParagraphText.textContent = paragraph.text;
+          els.englishParagraphText.classList.remove('is-hidden');
+        }
+        if (els.englishParagraphToggle) els.englishParagraphToggle.textContent = '遮蓋段落';
+      }
+    }
   }
 
   function resetEnglishSpelling() {
@@ -2388,7 +2454,7 @@
   }
 
   function startEnglishSpelling() {
-    const words = shuffleArray(DATA.englishWords || []).slice(0, 10);
+    const words = shuffleArray(currentEnglishPack()?.words || []).slice(0, 10);
     if (!words.length) {
       showToast('暫未找到英文生字。');
       return;
@@ -3959,6 +4025,13 @@
   els.practiceTraceBack?.addEventListener('click', exitPracticeTrace);
   els.englishSpellingStart?.addEventListener('click', startEnglishSpelling);
   els.englishExit?.addEventListener('click', exitEnglishSpelling);
+  els.englishPackSelect?.addEventListener('change', event => {
+    state.englishPackId = event.target.value;
+    resetEnglishSpelling();
+    renderEnglish();
+  });
+  els.englishParagraphPlay?.addEventListener('click', speakEnglishParagraph);
+  els.englishParagraphToggle?.addEventListener('click', toggleEnglishParagraph);
   els.englishSpellingPlay?.addEventListener('click', () => {
     const item = state.english?.words?.[state.english.index];
     if (item) speakEnglishWord(item.id);

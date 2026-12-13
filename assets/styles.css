@@ -1347,3 +1347,17 @@ body.no-scroll { overflow: hidden; }
   padding-bottom: 10px; border-bottom: 1px solid var(--line); margin-bottom: 12px;
 }
 .english-session-head h2 { margin: 3px 0 0; font-family: var(--font-kai); font-size: 28px; font-weight: 500; }
+
+/* English spelling packs and paragraph */
+.english-paragraph {
+  margin-top: 18px; padding: 16px 18px; border: 1px solid var(--line);
+  border-radius: 14px; background: var(--paper-deep);
+}
+.english-paragraph-text {
+  margin: 8px 0 12px; font-size: 13px; line-height: 1.9; color: var(--ink-soft);
+}
+.english-paragraph-text.is-hidden { color: transparent; user-select: none; }
+.english-paragraph-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+#study-panel-english.is-dictating .english-paragraph { display: none; }
+#english-pack-select { max-width: 230px; }
+.english-paragraph-hint { margin: 0 0 10px; color: var(--muted); font-size: 9.5px; line-height: 1.6; }
